@@ -57,10 +57,10 @@ test('projetos: matéria leva as horas e o projeto escolhe o que aparece', async
   await go(page, 'Projetos'); await btn(page, 'Apagar').click(); await dlg(page).getByRole('button', { name: 'Apagar' }).click()
   await page.goto('/#questoes'); await expect(page.getByLabel('Feitas em Português', { exact: true })).toBeVisible()
 })
-test('tags: criar, usar e filtrar no painel', async ({ page }) => {
-  await go(page, 'Matérias'); await page.getByLabel(/^Nova tag em Assunto/).click(); await dlg(page).getByRole('textbox').fill('Juros'); await dlg(page).getByRole('button', { name: 'Salvar' }).click(); await expect(btn(page, 'Juros')).toBeVisible()
-  await page.goto('/#questoes'); await page.locator('summary').click(); await page.locator('details').getByRole('button', { name: 'Juros' }).click(); await questions(page, 'Economia', 10, 8)
-  await go(page, 'Histórico'); await page.getByLabel('Tag', { exact: true }).selectOption({ label: await page.getByLabel('Tag', { exact: true }).locator('option', { hasText: 'Juros' }).innerText() }); await expect(page.locator('main')).toContainText('Economia')
+test('tags e flashcards fora das telas por ora', async ({ page }) => {
+  await go(page, 'Matérias'); await expect(page.getByText('Tags por categoria')).toHaveCount(0)
+  await expect(btn(page, 'Flashcards')).toHaveCount(0); await page.goto('/#flashcards'); await expect(page.locator('#play')).toBeVisible()
+  await page.goto('/#questoes'); await expect(page.locator('summary')).toHaveCount(0)
 })
 test('histórico: lista, semana, mês, editar, apagar e desfazer', async ({ page }) => {
   await questions(page, 'Economia', 10, 8); await go(page, 'Histórico'); await expect(page.locator('.wk')).toContainText('80%'); await btn(page, 'Mês').click(); await expect(page.locator('.cal')).toContainText('Economia')
@@ -72,15 +72,6 @@ test('simulado: total e piores matérias', async ({ page }) => {
   for (const [s, q, c] of [['Economia', '10', '9'], ['Raciocínio Lógico', '10', '3'], ['Direito Tributário', '20', '10']]) { await dlg(page).getByLabel('Questões de ' + s, { exact: true }).fill(q!); await dlg(page).getByLabel('Acertos de ' + s, { exact: true }).fill(c!) }
   await expect(dlg(page)).toContainText('22/40, 55%'); await dlg(page).getByRole('button', { name: 'Salvar' }).click(); const r = page.getByTestId('mock-detail').locator('tbody tr'); await expect(r.first()).toContainText('Raciocínio Lógico'); await expect(r.first()).toContainText('▼'); await expect(r.last()).not.toContainText('▼')
 })
-test('flashcards: adicionar rápido, colar, revisar, desfazer, separado das questões', async ({ page }) => {
-  await page.goto('/#flashcards'); await btn(page, 'Adicionar').click(); await page.getByLabel('Pergunta').fill('P1'); await page.getByLabel('Resposta').fill('R1'); await page.keyboard.press('Control+Enter'); await expect(page.getByLabel('Pergunta')).toHaveValue(''); await expect(page.getByLabel('Pergunta')).toBeFocused()
-  await page.locator('summary').last().click(); await page.getByLabel('Vários flashcards').fill('P2 ; R2\nP3 ; R3'); await btn(page, 'Adicionar todos').click()
-  await btn(page, 'Revisar').click(); await btn(page, 'Revisar 3 cards').click(); await btn(page, 'Mostrar resposta').click(); await page.getByRole('button', { name: /^Fácil/ }).click(); await expect(page.getByText('Faltam 2')).toBeVisible()
-  await btn(page, 'Desfazer').click(); await expect(page.getByText('Faltam 3')).toBeVisible(); await page.getByRole('button', { name: /^Difícil/ }).click(); await expect(page.getByText('Faltam 3')).toBeVisible()
-  for (let i = 0; i < 3; i++) { await btn(page, 'Mostrar resposta').click(); await page.getByRole('button', { name: /^Médio/ }).click() }
-  await expect(page.getByText('Revisão concluída')).toBeVisible(); await btn(page, 'Voltar').click(); await expect(btn(page, 'Nenhum card com estes filtros')).toBeDisabled()
-  await page.goto('/#historico'); await expect(page.getByText('Nenhuma sessão neste período.')).toBeVisible()
-})
 test('backup JSON: baixar e restaurar em outro navegador', async ({ page, browser }) => {
   await questions(page, 'Economia', 10, 8); await page.goto('/#ajustes'); const w = page.waitForEvent('download'); await btn(page, 'Exportar JSON').click(); const f = await (await w).path(); expect(JSON.parse(readFileSync(f, 'utf8')).app).toBe('painel-estudos')
   const c = await browser.newContext(), p = await c.newPage(); await p.goto('http://localhost:4173/#ajustes'); await p.getByTestId('json').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{}') }); await expect(p.getByText(/não é um backup/)).toBeVisible()
@@ -90,6 +81,5 @@ test('chave secreta do banco é recusada na tela', async ({ page }) => { await p
 test('texto com HTML aparece como texto', async ({ page }) => { await go(page, 'Matérias'); await page.getByLabel('Nome da nova matéria').fill('<img src=x onerror=alert(1)>'); await btn(page, 'Adicionar').click(); await expect(page.locator('main img')).toHaveCount(0) })
 for (const [w, h] of [[360, 740], [768, 1024], [1280, 800]] as const) test(`telas em ${w}px sem rolar para o lado`, async ({ page }, info) => {
   await page.setViewportSize({ width: w, height: h }); await page.evaluate(() => localStorage.clear()); await questions(page, 'Direito Tributário', 25, 18)
-  await page.goto('/#flashcards'); await btn(page, 'Adicionar').click(); await page.getByLabel('Pergunta').fill('P'); await page.getByLabel('Resposta').fill('R'); await btn(page, 'Salvar e fazer outro').click()
-  for (const t of ['estudar', 'questoes', 'flashcards', 'painel', 'simulados', 'materias', 'historico', 'ajustes']) { await page.goto('/#' + t); await page.waitForTimeout(250); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), t).toBeLessThanOrEqual(0); await page.screenshot({ path: `test-results/telas/${t}-${w}.png`, fullPage: true }) }
+  for (const t of ['estudar', 'questoes', 'painel', 'projetos', 'simulados', 'materias', 'historico', 'ajustes']) { await page.goto('/#' + t); await page.waitForTimeout(250); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), t).toBeLessThanOrEqual(0); await page.screenshot({ path: `test-results/telas/${t}-${w}.png`, fullPage: true }) }
 })

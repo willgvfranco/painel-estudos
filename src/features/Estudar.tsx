@@ -4,7 +4,6 @@ import { attempt, Bar, Dot, Modal, Seg, SubjectName, Tiles, toast } from '../ui/
 import { SessionEditor } from '../ui/SessionEditor'
 import { SubjectEditor } from './Materias'
 import { Questoes } from './Questoes'
-import { Flashcards } from './Flashcards'
 import { Evolucao } from './Evolucao'
 import { repo } from '../core'
 import { blocks, elapsed, maybeForgotten } from '../domain/timer'
@@ -60,8 +59,8 @@ function Mini() {
   return <span className="mut">{timer.running_since ? 'Cronômetro rodando: ' : 'Cronômetro pausado: '}{clock(elapsed(timer, now))}</span>
 }
 export function Estudar({ sub, go }: { sub: string; go: (h: string) => void }) {
-  return <><div className="row" style={{ marginBottom: 16 }}><Seg label="Modo" value={sub} options={[['estudar', 'Cronômetro'], ['questoes', 'Questões'], ['flashcards', 'Flashcards']]} onChange={go} />{sub !== 'estudar' && <Mini />}</div>
-    {sub === 'questoes' ? <Questoes /> : sub === 'flashcards' ? <Flashcards /> : <Cronometro go={go} />}</>
+  return <><div className="row" style={{ marginBottom: 16 }}><Seg label="Modo" value={sub} options={[['estudar', 'Cronômetro'], ['questoes', 'Questões']]} onChange={go} />{sub !== 'estudar' && <Mini />}</div>
+    {sub === 'questoes' ? <Questoes /> :<Cronometro go={go} />}</>
 }
 function Cronometro({ go }: { go: (h: string) => void }) {
   const d = useData(), { timer, settings } = d, now = useNow(!!timer.running_since), ms = elapsed(timer, now)

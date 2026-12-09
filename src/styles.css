@@ -78,3 +78,4 @@ nav{padding-bottom:max(6px,env(safe-area-inset-bottom))}
 summary{min-height:44px;padding:10px 0;cursor:pointer}
 .link{background:none;border:0;padding:0;min-height:0;color:var(--ink);text-decoration:underline;font-size:inherit}
 .stage select{max-width:100%;width:auto}.seg button,.row button{max-width:100%;white-space:normal}
+@media(max-width:1000px){.wide{display:none}}

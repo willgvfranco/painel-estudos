@@ -4,7 +4,6 @@ import { db } from '../core'
 import { SETTINGS_ID, TIMER_ID } from '../db/repo'
 import { TABLES, type Rows, type Subject, type Table, type Tag } from '../domain/types'
 import type { Entry } from '../domain/stats'
-import { replay, type CardView } from '../domain/srs'
 type All = { [T in Table]: Rows[T][] }
 function build(a: All) {
   const live = <T extends { deleted_at: string | null }>(x: T[]) => x.filter(r => !r.deleted_at)
@@ -16,11 +15,9 @@ function build(a: All) {
     for (const r of live(rows)) if (tag.has(r.tag_id)) m.set(String(r[key]), [...(m.get(String(r[key])) ?? []), r.tag_id])
     return m
   }
-  const st = join(a.session_tags, 'session_id'), ft = join(a.flashcard_tags, 'flashcard_id')
+  // Tags e flashcards saíram das telas por ora. As tags das sessões continuam lidas, para não se perderem ao editar.
+  const st = join(a.session_tags, 'session_id')
   const entries: Entry[] = live(a.study_sessions).filter(s => subj.has(s.subject_id)).map(s => ({ ...s, tags: st.get(s.id) ?? [] })).sort((x, y) => x.started_at < y.started_at ? 1 : -1)
-  const rev = new Map<string, Rows['flashcard_reviews'][]>()
-  for (const r of live(a.flashcard_reviews)) rev.get(r.flashcard_id)?.push(r) ?? rev.set(r.flashcard_id, [r])
-  const cards: CardView[] = live(a.flashcards).filter(c => subj.has(c.subject_id) && !subj.get(c.subject_id)!.archived).map(card => ({ card, tags: ft.get(card.id) ?? [], state: replay(rev.get(card.id) ?? []) }))
   // Projeto = tabela exams; pesos em exam_subjects. O projeto escolhido define as matérias que aparecem.
   const exams = live(a.exams).sort((x, y) => x.name.localeCompare(y.name, 'pt-BR')), examIds = new Set(exams.map(e => e.id))
   const links = live(a.exam_subjects).filter(e => examIds.has(e.exam_id) && subj.has(e.subject_id) && !subj.get(e.subject_id)!.archived)
@@ -29,7 +26,7 @@ function build(a: All) {
   /** Matérias do projeto escolhido. Sem projeto ou projeto vazio: todas. */
   const active = weights.size ? all.filter(s => weights.has(s.id)) : all
   const mocks = live(a.mock_exams).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : x.id < y.id ? -1 : 1), results = live(a.mock_exam_results)
-  return { subjects, all, active, subj, tags, tag, groups, settings, timer, entries, cards, weights, links, project, exams, mocks, results, groupOf: (id: string) => tag.get(id)?.group_id }
+  return { subjects, all, active, subj, tags, tag, groups, settings, timer, entries, weights, links, project, exams, mocks, results, groupOf: (id: string) => tag.get(id)?.group_id }
 }
 export type Data = ReturnType<typeof build>
 const Ctx = createContext<Data | null>(null)

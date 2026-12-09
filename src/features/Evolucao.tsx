@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useData, type Subject } from '../ui/data'
 import { Bar, Dot, Seg, Tiles } from '../ui/kit'
 import { hm, inRange, pct, streak, sum, totals, type Entry } from '../domain/stats'
@@ -15,15 +15,16 @@ function buckets(v: View, day: string): Bucket[] {
 
 /** Barras empilhadas por matéria, em horas por dia, com a meta e a média de 7 dias. */
 function StackChart({ v, list, subjects, goalH }: { v: View; list: Entry[]; subjects: Subject[]; goalH: number }) {
-  const ref = useRef<HTMLDivElement>(null), [W, setW] = useState(600), H = 240, L = 40, B = 24, day = today()
-  useEffect(() => { const ro = new ResizeObserver(e => setW(e[0]!.contentRect.width)); ro.observe(ref.current!); return () => ro.disconnect() }, [])
+  const [W, setW] = useState(600), H = 240, L = 40, B = 24, day = today(), ro = useRef<ResizeObserver | null>(null)
+  // Ref por função: mede de novo mesmo se a div for recriada. O viewBox evita estourar a tela antes da medida.
+  const ref = useCallback((el: HTMLDivElement | null) => { ro.current?.disconnect(); if (!el) return; setW(el.clientWidth || 600); ro.current = new ResizeObserver(e => { const w = Math.round(e[0]!.contentRect.width); if (w) setW(w) }); ro.current.observe(el) }, [])
   const bs = buckets(v, day).map(b => { const a = inRange(list, b.from, b.to); return { ...b, parts: subjects.map(s => ({ s, h: sum(a.filter(e => e.subject_id === s.id), e => e.duration_ms) / 36e5 / b.days })).filter(p => p.h > 0) } })
   const tot = bs.map(b => sum(b.parts, p => p.h))
   const avg = v === 'd' ? bs.map((_, i) => i < 6 ? null : sum(tot.slice(i - 6, i + 1), x => x) / 7) : []
   const top = Math.max(1, goalH, ...tot) * 1.12, step = top > 6 ? 2 : 1
   const y = (h: number) => H - B - h / top * (H - B - 10), bw = (W - L - 4) / bs.length, x = (i: number) => L + i * bw
   const every = Math.ceil(bs.length / Math.max(2, Math.floor((W - L) / 56)))
-  return <div ref={ref} className="fig" style={{ height: H }}><svg role="img" aria-label={'Horas líquidas por dia: ' + bs.map((b, i) => b.title + ' ' + hm(tot[i]! * 36e5)).join(', ')}>
+  return <div ref={ref} className="fig" style={{ height: H }}><svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} preserveAspectRatio="none" role="img" aria-label={'Horas líquidas por dia: ' + bs.map((b, i) => b.title + ' ' + hm(tot[i]! * 36e5)).join(', ')}>
     {Array.from({ length: Math.floor(top / step) + 1 }, (_, k) => k * step).map(h => <g key={h}><line x1={L} x2={W} y1={y(h)} y2={y(h)} stroke="#2c2c2c" /><text x={0} y={y(h) + 4}>{h}h</text></g>)}
     {bs.map((b, i) => { let acc = 0; return <g key={b.from}>{b.parts.map(p => { const y0 = y(acc), y1 = y(acc += p.h); return <rect key={p.s.id} x={x(i) + bw * 0.14} width={bw * 0.72} y={y1} height={Math.max(0, y0 - y1 - 1)} rx={2} fill={p.s.color} /> })}
       <rect x={x(i)} width={bw} y={0} height={H - B} fill="transparent"><title>{b.title}: {hm(tot[i]! * 36e5)}{v === 'd' ? '' : ' por dia'}{b.parts.map(p => '\n' + p.s.name + ' ' + hm(p.h * 36e5))}</title></rect>
@@ -54,8 +55,8 @@ export function Evolucao({ go }: { go: (h: string) => void }) {
     <StackChart v={v} list={all} subjects={subjects} goalH={goal / 36e5} />
     <div className="leg">{shown.map(x => <span key={x.id}><Dot s={x} />{x.name}</span>)}</div>
     <h2 className="mt">Horas líquidas por matéria</h2>
-    <table className="mt"><thead><tr><th>Matéria</th><th className="n">Hoje</th><th className="n">Semana</th><th className="n">Mês</th><th className="n">Total</th><th className="hide" />{useProject && W > 0 && <th className="n hide">Real / meta</th>}</tr></thead><tbody>
-      {rows.map(r => <tr key={r.s.id}><td><Dot s={r.s} />{r.s.name}</td><td className="n">{r.h ? hm(r.h) : '–'}</td><td className="n">{r.w ? hm(r.w) : '–'}</td><td className="n">{r.m ? hm(r.m) : '–'}</td><td className="n"><b>{hm(r.t)}</b></td><td className="hide"><Bar value={r.t / mx} color={r.s.color} /></td>{useProject && W > 0 && <td className="n hide">{T.ms ? pct(r.t / T.ms) : '–'} / {d.weights.has(r.s.id) ? pct(d.weights.get(r.s.id)! / W) : '–'}</td>}</tr>)}
+    <table className="mt"><thead><tr><th>Matéria</th><th className="n">Hoje</th><th className="n">Semana</th><th className="n">Mês</th><th className="n">Total</th><th className="hide wide" />{useProject && W > 0 && <th className="n hide">Real / meta</th>}</tr></thead><tbody>
+      {rows.map(r => <tr key={r.s.id}><td><Dot s={r.s} />{r.s.name}</td><td className="n">{r.h ? hm(r.h) : '–'}</td><td className="n">{r.w ? hm(r.w) : '–'}</td><td className="n">{r.m ? hm(r.m) : '–'}</td><td className="n"><b>{hm(r.t)}</b></td><td className="hide wide"><Bar value={r.t / mx} color={r.s.color} /></td>{useProject && W > 0 && <td className="n hide">{T.ms ? pct(r.t / T.ms) : '–'} / {d.weights.has(r.s.id) ? pct(d.weights.get(r.s.id)! / W) : '–'}</td>}</tr>)}
       <tr><td><b>Total</b></td><td className="n"><b>{hm(tot.h)}</b></td><td className="n"><b>{hm(tot.w)}</b></td><td className="n"><b>{hm(tot.m)}</b></td><td className="n"><b>{hm(tot.t)}</b></td><td className="hide" />{useProject && W > 0 && <td className="hide" />}</tr></tbody></table>
     <p className="mt"><button onClick={() => go('painel')}>Ver painel completo</button></p>
   </section>

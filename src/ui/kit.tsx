@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useData, type Subject } from './data'
-import { repo } from '../core'
-import { TOPIC_GROUP } from '../db/repo'
 // ---- aviso curto
 type Msg = { text: string; action?: { label: string; run: () => void } }
 let show: (m: Msg | null) => void = () => {}, timer = 0
@@ -17,7 +15,6 @@ export async function attempt(fn: () => Promise<unknown>, ok?: string) {
 }
 export const Dot = ({ s }: { s?: Subject }) => <span className="dot" style={{ background: s?.color ?? '#777' }} />
 export const SubjectName = ({ id }: { id: string }) => { const s = useData().subj.get(id); return <><Dot s={s} />{s?.name ?? 'Sem matéria'}{s?.archived ? ' (arquivada)' : ''}</> }
-export const Tags = ({ ids }: { ids: string[] }) => { const { tag } = useData(); return <>{ids.map(i => <span className="tag" key={i} style={{ marginRight: 4 }}>{tag.get(i)?.name}</span>)}</> }
 export function Seg<T extends string | number>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label?: string }) {
   return <div className="row" role="group" aria-label={label}>{options.map(([v, t]) => <button type="button" key={v} aria-pressed={v === value} onClick={() => onChange(v)}>{t}</button>)}</div>
 }
@@ -25,12 +22,6 @@ export const toggle = <T,>(s: Set<T>, v: T) => { const n = new Set(s); if (n.has
 export function SubjectChips({ value, onChange }: { value: Set<string>; onChange: (v: Set<string>) => void }) {
   const { subjects } = useData()
   return <div className="row gap6">{subjects.filter(s => !s.archived || value.has(s.id)).map(s => <button type="button" className="chip" key={s.id} aria-pressed={value.has(s.id)} onClick={() => onChange(toggle(value, s.id))}><Dot s={s} />{s.name}</button>)}</div>
-}
-export function TagPicker({ value, onChange, create }: { value: Set<string>; onChange: (v: Set<string>) => void; create?: boolean }) {
-  const { groups, tags } = useData(), [name, setName] = useState('')
-  const add = () => attempt(async () => { const t = await repo.addTag(TOPIC_GROUP, name); onChange(new Set([...value, t.id])); setName('') })
-  return <>{groups.map(g => { const a = tags.filter(t => t.group_id === g.id && (!t.archived || value.has(t.id))); return a.length ? <div key={g.id}><p className="mut" style={{ margin: '8px 0 4px' }}>{g.name}</p><div className="row gap6">{a.map(t => <button type="button" className="chip" key={t.id} aria-pressed={value.has(t.id)} onClick={() => onChange(toggle(value, t.id))}>{t.name}</button>)}</div></div> : null })}
-    {create && groups.some(g => g.id === TOPIC_GROUP) && <div className="row mt" style={{ flexWrap: 'nowrap' }}><input aria-label="Nova tag" placeholder="Nova tag em Assunto" maxLength={40} value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add() } }} style={{ width: '100%' }} /><button type="button" onClick={add}>Criar</button></div>}</>
 }
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
