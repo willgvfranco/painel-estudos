@@ -11,6 +11,13 @@ export function totals(a: Entry[]): Totals {
   return { ms, days, perDay: days ? ms / days : 0, q, correct, acc: q ? correct / q : null, n: a.length }
 }
 export const inRange = (a: Entry[], from: string, to: string) => a.filter(x => x.study_day >= from && x.study_day <= to)
+/** Dias seguidos com tempo, até hoje. Se hoje ainda está zerado, conta até ontem. */
+export function streak(a: Entry[], day: string) {
+  const has = new Set(a.filter(e => e.duration_ms > 0).map(e => e.study_day))
+  let d = has.has(day) ? day : addDays(day, -1), n = 0
+  while (has.has(d)) { n++; d = addDays(d, -1) }
+  return n
+}
 
 export interface Balance { subject_id: string; weight: number; goal: number; real: number; late: boolean; t: Totals }
 /** Meta pelo peso x tempo real. Só conta o tempo das matérias do concurso. */

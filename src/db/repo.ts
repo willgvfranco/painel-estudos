@@ -91,14 +91,12 @@ export class Repo {
     const same = (await this.db.rows(table).toArray()).find(r => !r.deleted_at && r.id !== id && (r.name as string).toLocaleLowerCase('pt-BR') === n && (!group || r.group_id === group))
     if (same) throw Error(same.archived ? 'Esse nome já existe entre os removidos. Restaure-o.' : 'Esse nome já existe.')
   }
-  async addSubject(name: string, weight = 1, color?: string) {
+  /** A matéria nasce solta. Peso só existe dentro de um projeto (setWeight). */
+  async addSubject(name: string, color?: string) {
     return this.db.atomic(async () => {
       await this.unique('subjects', name)
       const n = await this.db.rows('subjects').count()
-      const s = await this.put('subjects', { id: newId(), name: name.trim(), color: color ?? COLORS[n % COLORS.length]!, archived: false, sort: n })
-      const exam = (await this.settings()).active_exam_id
-      if (exam) await this.setWeight(exam, s.id, weight)
-      return s
+      return this.put('subjects', { id: newId(), name: name.trim(), color: color ?? COLORS[n % COLORS.length]!, archived: false, sort: n })
     })
   }
   async editSubject(id: string, name: string, color: string) { await this.unique('subjects', name, id); return this.patch('subjects', id, { name: name.trim(), color }) }
@@ -112,13 +110,26 @@ export class Repo {
     })
   }
   restoreSubject(id: string) { return this.patch('subjects', id, { archived: false }) }
-  /** Peso nulo tira a matéria do concurso. */
+  /** Peso nulo tira a matéria do projeto. As horas dela não mudam. */
   async setWeight(exam_id: string, subject_id: string, weight: number | null) {
     const id = fixedId('es', exam_id, subject_id)
     if (weight === null) { if (await this.db.rows('exam_subjects').get(id)) await this.remove('exam_subjects', id); return }
     await this.put('exam_subjects', { id, exam_id, subject_id, weight })
   }
+  // Projeto = tabela exams. Um projeto liga matérias com peso; as horas são da matéria e valem em todos os projetos dela.
   async addExam(name: string) { await this.unique('exams', name); return this.put('exams', { id: newId(), name: name.trim(), board: '', exam_date: null }) }
+  async editExam(id: string, name: string, exam_date: string | null) { await this.unique('exams', name, id); return this.patch('exams', id, { name: name.trim(), exam_date }) }
+  /** Apaga o projeto e as ligações dele. Matérias e horas ficam. */
+  async removeExam(id: string) {
+    return this.db.atomic(async () => {
+      for (const r of await this.db.rows('exam_subjects').toArray()) if (r.exam_id === id && !r.deleted_at) await this.remove('exam_subjects', r.id)
+      await this.remove('exams', id)
+      if ((await this.settings()).active_exam_id === id) {
+        const next = (await this.db.rows('exams').toArray()).find(e => !e.deleted_at)
+        await this.setSettings({ active_exam_id: next?.id ?? null })
+      }
+    })
+  }
   async addGroup(name: string) { await this.unique('tag_groups', name); return this.put('tag_groups', { id: newId(), name: name.trim(), sort: await this.db.rows('tag_groups').count() }) }
   async addTag(group_id: string, name: string) { await this.unique('tags', name, undefined, group_id); return this.put('tags', { id: newId(), group_id, name: name.trim(), archived: false }) }
   async renameTag(id: string, name: string) {

@@ -5,6 +5,7 @@ import { SessionEditor } from '../ui/SessionEditor'
 import { SubjectEditor } from './Materias'
 import { Questoes } from './Questoes'
 import { Flashcards } from './Flashcards'
+import { Evolucao } from './Evolucao'
 import { repo } from '../core'
 import { blocks, elapsed, maybeForgotten } from '../domain/timer'
 import { balance, clock, hm, inRange, pct, totals } from '../domain/stats'
@@ -65,8 +66,10 @@ export function Estudar({ sub, go }: { sub: string; go: (h: string) => void }) {
 function Cronometro({ go }: { go: (h: string) => void }) {
   const d = useData(), { timer, settings } = d, now = useNow(!!timer.running_since), ms = elapsed(timer, now)
   const chosen = timer.subject_id ? d.subj.get(timer.subject_id) : undefined
-  const recent = d.entries.find(e => !d.subj.get(e.subject_id)!.archived)?.subject_id
-  const s = chosen && !chosen.archived ? chosen : d.subj.get(recent ?? '') ?? d.active[0]!
+  const recent = d.entries.find(e => d.active.some(x => x.id === e.subject_id))?.subject_id
+  // Relógio com tempo fica na matéria dele, mesmo fora do projeto escolhido.
+  const s = chosen && !chosen.archived && (d.active.includes(chosen) || elapsed(timer, now) > 0) ? chosen : d.subj.get(recent ?? '') ?? d.active[0]!
+  const options = d.active.includes(s) ? d.active : [s, ...d.active]
   const [save, setSave] = useState<number | null>(null), [novo, setNovo] = useState(false), [drop, setDrop] = useState(false)
   const day = today(), td = d.entries.filter(e => e.study_day === day), t = totals(td), full = settings.pomodoro_min * 60000
   const late = balance(inRange(d.entries, monthStart(monthOf(day)), day), d.weights).filter(b => b.late && b.subject_id !== s.id).sort((a, b) => (b.goal - b.real) - (a.goal - a.real))[0]
@@ -83,7 +86,8 @@ function Cronometro({ go }: { go: (h: string) => void }) {
   return <><h1>Estudar</h1>
     {maybeForgotten(timer, now) && <div className="warn" role="alert">O relógio está ligado há mais de 3 horas. Esqueceu? Toque em Salvar sessão e corrija os minutos.</div>}
     <div className="hero"><section className="stage" style={{ ['--c' as string]: s.color }}>
-      <select aria-label="Matéria" value={s.id} onChange={e => pick(e.target.value)}>{d.active.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}<option value="new">+ Nova matéria</option></select>
+      <select aria-label="Matéria" value={s.id} onChange={e => pick(e.target.value)}>{options.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}<option value="new">+ Nova matéria</option></select>
+      {d.project && <button className="chip" onClick={() => go('projetos')} aria-label={'Projeto: ' + d.project.name + '. Trocar'}>{d.project.name}</button>}
       <div className="dial"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="92" fill="none" stroke="#ffffff22" strokeWidth="9" /><circle cx="100" cy="100" r="92" fill="none" stroke={s.color} strokeWidth="9" pathLength={100} strokeDasharray="100" strokeDashoffset={full ? 100 - (ms % full) / full * 100 : 100} transform="rotate(-90 100 100)" /></svg>
         <div><span id="clock" role="timer" aria-label="Tempo líquido">{clock(ms)}</span><span>{full ? `Bloco ${blocks(ms, settings.pomodoro_min) + 1}: faltam ${Math.ceil((full - ms % full) / 60000)} min` : 'Sem pomodoro'}</span></div></div>
       <button id="play" onClick={press}>{timer.running_since ? 'Pausar' : ms ? 'Continuar' : 'Começar'}</button>
@@ -95,8 +99,9 @@ function Cronometro({ go }: { go: (h: string) => void }) {
       {late && <div className="box"><h2>Sugestão de agora</h2><p><Dot s={d.subj.get(late.subject_id)} />{d.subj.get(late.subject_id)!.name} está abaixo da meta neste mês.</p><button onClick={() => pick(late.subject_id)}>Trocar de matéria</button></div>}
       <div className="box"><h2>Sessões de hoje</h2>{td.length ? <table><tbody>{td.map(x => <tr key={x.id}><td><SubjectName id={x.subject_id} /></td><td className="n">{x.duration_ms ? hm(x.duration_ms) : ''}</td><td className="n">{x.questions ? x.correct + '/' + x.questions : ''}</td></tr>)}</tbody></table> : <p>Nenhuma sessão ainda.</p>}<p /><button onClick={() => go('questoes')}>Adicionar questões</button></div>
     </section></div>
+    <Evolucao go={go} />
     {save !== null && <SessionEditor timerMs={save} onClose={() => setSave(null)} />}
-    {novo && <SubjectEditor onClose={() => setNovo(false)} onSaved={id => { if (!ms) void repo.switchSubject(id) }} />}
+    {novo && <SubjectEditor inProject={d.project?.id} onClose={() => setNovo(false)} onSaved={id => { if (!ms) void repo.switchSubject(id) }} />}
     {drop && <Modal title="Descartar o tempo?" onClose={() => setDrop(false)}><p>{clock(ms)} não serão contados.</p><div className="row"><button className="pri" onClick={discard}>Descartar</button><button onClick={() => setDrop(false)}>Cancelar</button></div></Modal>}
   </>
 }

@@ -42,6 +42,12 @@ describe('contas do painel', () => {
     const w = new Map([['a', 1], ['b', 1]]), f = (b: number) => S.balance([entry({ duration_ms: (100 - b) * H }), entry({ subject_id: 'b', duration_ms: b * H })], w).find(x => x.subject_id === 'b')!.late
     expect(f(45)).toBe(false); expect(f(44)).toBe(true)
   })
+  it('dias seguidos: conta até ontem se hoje está zerado e para no buraco', () => {
+    const e = (study_day: string, duration_ms = H) => entry({ study_day, duration_ms })
+    expect(S.streak([e('2026-12-07'), e('2026-12-08')], '2026-12-09')).toBe(2)
+    expect(S.streak([e('2026-12-07'), e('2026-12-09')], '2026-12-09')).toBe(1)
+    expect(S.streak([e('2026-12-08', 0)], '2026-12-09')).toBe(0)
+  })
   it('matéria fora do concurso não distorce o real', () => expect(S.balance([entry({ duration_ms: H }), entry({ subject_id: 'z', duration_ms: 9 * H })], new Map([['a', 2]])).find(x => x.subject_id === 'a')!.real).toBe(1))
   it('mês sem estudo não alerta nem quebra', () => { const b = S.balance([], new Map([['a', 1]]))[0]!; expect([b.real, b.late]).toEqual([0, false]) })
   const g = (t: string) => t[0]

@@ -11,6 +11,18 @@ Depois de `npm run exe`, os programas ficam na pasta `release`:
 
 O Windows pode avisar que o programa é desconhecido, porque ele não tem assinatura paga. Clique em **Mais informações** e **Executar assim mesmo**.
 
+Fechar a janela deixa o app na bandeja, perto do relógio. Lá dá para ver o tempo, pausar, continuar e sair.
+
+Se o `npm run exe` falhar com "could not open file" ou caminho longo, gere por uma letra de unidade:
+`subst P: .` → `cd P:\` → `npx electron-builder --win --publish never` → `subst P: /D`.
+
+## Como o app se organiza
+
+- **Matérias**: só nome e cor.
+- **Projetos**: um concurso, um idioma ou qualquer estudo. Ligam matérias e dão peso a cada uma. A mesma matéria pode estar em vários projetos; as horas são da matéria e aparecem em todos. No banco, projeto é a tabela `exams` e o peso é `exam_subjects`.
+- **Estudar**: cronômetro das matérias do projeto escolhido e, abaixo, a evolução: horas líquidas por dia em barras por matéria, meta diária, média de 7 dias e horas de hoje, semana, mês e total por matéria.
+- **Ajustes**: login no Supabase (fica salvo), backup e meta diária. O endereço e a chave pública podem vir de `.env.local` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`), que não vai para o Git.
+
 ## Onde ficam os dados
 
 Leia [docs/BANCO.md](docs/BANCO.md).

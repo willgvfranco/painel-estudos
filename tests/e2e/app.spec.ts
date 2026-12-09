@@ -40,11 +40,22 @@ test('duplo clique não salva duas vezes', async ({ page }) => {
   await page.goto('/#questoes'); await page.getByLabel('Feitas em Economia', { exact: true }).fill('10'); await page.getByLabel('Acertos em Economia', { exact: true }).fill('5'); await btn(page, 'Salvar questões').dblclick(); await page.waitForTimeout(400)
   await page.goto('/#historico'); await btn(page, 'Lista').click(); await expect(page.getByText(/^\d+ sessões, mostrando/)).toHaveText('1 sessões, mostrando 1')
 })
-test('matérias: adicionar, repetir, remover e restaurar', async ({ page }) => {
-  await go(page, 'Matérias'); const n = page.getByLabel('Nome da nova matéria'); await n.fill('Auditoria'); await btn(page, 'Adicionar').click(); await expect(page.getByLabel('Peso de Auditoria')).toHaveValue('1')
+test('matérias: adicionar sem peso, ligar ao projeto, remover e restaurar', async ({ page }) => {
+  await go(page, 'Matérias'); const n = page.getByLabel('Nome da nova matéria'); await n.fill('Auditoria'); await btn(page, 'Adicionar').click(); await expect(btn(page, 'Remover Auditoria')).toBeVisible(); await expect(page.getByLabel('Peso de Auditoria')).toHaveCount(0)
   await n.fill('auditoria'); await btn(page, 'Adicionar').click(); await expect(page.getByText(/já existe/)).toBeVisible()
-  await questions(page, 'Auditoria', 5, 4); await go(page, 'Matérias'); await btn(page, 'Remover Auditoria').click(); await dlg(page).getByRole('button', { name: 'Remover' }).click(); await expect(page.getByLabel('Peso de Auditoria')).toHaveCount(0)
-  await go(page, 'Histórico'); await expect(page.locator('main')).toContainText('Auditoria'); await go(page, 'Matérias'); await btn(page, 'Restaurar').click(); await expect(page.getByLabel('Peso de Auditoria')).toBeVisible()
+  await go(page, 'Projetos'); await btn(page, 'Adicionar Auditoria ao projeto').click(); await expect(page.getByLabel('Peso de Auditoria')).toHaveValue('1')
+  await questions(page, 'Auditoria', 5, 4); await go(page, 'Matérias'); await btn(page, 'Remover Auditoria').click(); await dlg(page).getByRole('button', { name: 'Remover' }).click()
+  await go(page, 'Projetos'); await expect(page.getByLabel('Peso de Auditoria')).toHaveCount(0)
+  await go(page, 'Histórico'); await expect(page.locator('main')).toContainText('Auditoria'); await go(page, 'Matérias'); await btn(page, 'Restaurar').click(); await go(page, 'Projetos'); await expect(page.getByLabel('Peso de Auditoria')).toBeVisible()
+})
+test('projetos: matéria leva as horas e o projeto escolhe o que aparece', async ({ page }) => {
+  await questions(page, 'Economia', 10, 8)
+  await go(page, 'Projetos'); await btn(page, 'Novo projeto').click(); await dlg(page).getByRole('textbox').fill('Inglês'); await dlg(page).getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByText('Nenhuma matéria neste projeto')).toBeVisible(); await btn(page, 'Adicionar Economia ao projeto').click()
+  await expect(page.locator('main table').first()).toContainText('80%')
+  await page.goto('/#questoes'); await expect(page.getByLabel('Feitas em Economia', { exact: true })).toBeVisible(); await expect(page.getByLabel('Feitas em Português', { exact: true })).toHaveCount(0)
+  await go(page, 'Projetos'); await btn(page, 'Apagar').click(); await dlg(page).getByRole('button', { name: 'Apagar' }).click()
+  await page.goto('/#questoes'); await expect(page.getByLabel('Feitas em Português', { exact: true })).toBeVisible()
 })
 test('tags: criar, usar e filtrar no painel', async ({ page }) => {
   await go(page, 'Matérias'); await page.getByLabel(/^Nova tag em Assunto/).click(); await dlg(page).getByRole('textbox').fill('Juros'); await dlg(page).getByRole('button', { name: 'Salvar' }).click(); await expect(btn(page, 'Juros')).toBeVisible()
