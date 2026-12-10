@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import { DB } from '../../src/db/db'
 import { COLORS, fixedId, Repo, SETTINGS_ID } from '../../src/db/repo'
@@ -28,7 +28,7 @@ export async function postgres() {
   const pg = new PGlite()
   await pg.exec(`create role anon nologin; create role authenticated nologin; create schema auth; create table auth.users(id uuid primary key); insert into auth.users values ('${U1}'),('${U2}');
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$; grant usage on schema auth, public to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;`)
-  await pg.exec(readFileSync('supabase/migrations/001_inicial.sql', 'utf8'))
+  for (const f of readdirSync('supabase/migrations').filter(f => f.endsWith('.sql')).sort()) await pg.exec(readFileSync('supabase/migrations/' + f, 'utf8'))
   return pg
 }
 export const as = <T>(pg: PGlite, uid: string | null, sql: string, args: unknown[] = []) => pg.transaction(async tx => {
