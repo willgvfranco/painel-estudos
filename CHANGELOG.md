@@ -27,7 +27,7 @@ First public release.
 - Continuous integration on GitHub Actions (Windows + Edge): typecheck, unit tests with a coverage gate, build and end-to-end tests.
 - Unit tests for sync edge cases, validation and the repository (133 tests); end-to-end checks at 360, 375, 768, 1280 and 1440 px, including console errors and failed requests.
 - Linting with oxlint, formatting with Prettier, EditorConfig.
-- README, LICENSE (MIT), CONTRIBUTING and this changelog.
+- README, CONTRIBUTING and this changelog.
 
 ### Changed
 

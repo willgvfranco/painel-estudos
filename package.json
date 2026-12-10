@@ -17,10 +17,10 @@
     "supabase"
   ],
   "author": "William Franco",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": ""
+    "url": "git+https://github.com/willgvfranco/painel-estudos.git"
   },
   "main": "electron/main.cjs",
   "engines": {

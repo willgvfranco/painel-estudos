@@ -1,7 +1,6 @@
 # Study Tracker
 
 [![CI](https://github.com/willgvfranco/painel-estudos/actions/workflows/ci.yml/badge.svg)](https://github.com/willgvfranco/painel-estudos/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Track the net hours you study, by subject, and see if your pace holds.**
 
@@ -124,4 +123,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Release notes are in [CHANGELOG.md](CHAN
 
 ## License
 
-[MIT](LICENSE) © willgvfranco
+All rights reserved © willgvfranco. Private project, not licensed for reuse.
