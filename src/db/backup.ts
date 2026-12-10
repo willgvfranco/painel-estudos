@@ -16,7 +16,7 @@ export async function dump(db: DB): Promise<Dump> {
 }
 export const countDump = (d: Dump) => ({ sessions: d.tables.study_sessions.filter(x => !x.deleted_at).length, subjects: d.tables.subjects.filter(x => !x.deleted_at).length,
   mocks: d.tables.mock_exams.filter(x => !x.deleted_at).length, cards: d.tables.flashcards.filter(x => !x.deleted_at).length })
-/** Volta os itens do arquivo. Itens que só existem aqui ficam. Tudo ou nada. */
+/** Restores the file's items. Items that only exist here stay. All or nothing. */
 export async function restore(repo: Repo, raw: unknown) {
   const d = checkDump(raw)
   await repo.db.atomic(async () => {
@@ -31,9 +31,9 @@ export async function restore(repo: Repo, raw: unknown) {
   return countDump(d)
 }
 
-// ---- CSV (sessões)
+// ---- CSV (sessions only)
 const cell = (v: unknown) => { let s = String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s }
-const HEAD = ['dia', 'materia', 'minutos', 'questoes', 'acertos', 'nota']
+const HEAD = ['day', 'subject', 'minutes', 'questions', 'correct', 'note'], OLD_HEAD = ['dia', 'materia', 'minutos', 'questoes', 'acertos', 'nota']
 export async function toCsv(db: DB) {
   const subj = new Map((await db.rows('subjects').toArray()).map(s => [s.id, s.name as string]))
   const rows = (await db.rows('study_sessions').toArray() as unknown as Rows['study_sessions'][]).filter(s => !s.deleted_at).sort((a, b) => a.started_at < b.started_at ? -1 : 1)
@@ -53,26 +53,27 @@ export function parseCsv(text: string): string[][] {
   if (c || row.length) { row.push(c); out.push(row) }
   return out.filter(r => r.some(x => x.trim()))
 }
-/** Acrescenta sessões de um CSV. Cria matérias que faltarem. Repetir o arquivo não duplica linhas iguais. */
+/** Adds sessions from a CSV. Creates missing subjects. Importing the same file twice does not duplicate rows. */
 export async function importCsv(repo: Repo, text: string) {
   const [head, ...lines] = parseCsv(text)
-  if (head?.map(x => x.trim().toLowerCase()).join() !== HEAD.join()) throw Error('CSV precisa das colunas: ' + HEAD.join(';'))
+  const h = head?.map(x => x.trim().toLowerCase()).join()
+  if (h !== HEAD.join() && h !== OLD_HEAD.join()) throw Error('The CSV needs these columns: ' + HEAD.join(';'))
   const parsed = lines.map((l, i) => {
     const un = (x = '') => x.replace(/^'(?=[=+\-@])/, ''), [day = '', name = '', min = '', q = '', c = '', note = ''] = l
     const r = { day: day.trim(), name: un(name).trim(), ms: Math.round(Number(min.replace(',', '.')) * 60000), q: Number(q), c: Number(c), note: un(note) }
-    if (!isDay(r.day) || !r.name || !(r.ms >= 0) || !Number.isInteger(r.q) || !Number.isInteger(r.c) || r.q < 0 || r.c < 0 || r.c > r.q || (!r.ms && !r.q)) throw Error('CSV com erro na linha ' + (i + 2) + '.')
+    if (!isDay(r.day) || !r.name || !(r.ms >= 0) || !Number.isInteger(r.q) || !Number.isInteger(r.c) || r.q < 0 || r.c < 0 || r.c > r.q || (!r.ms && !r.q)) throw Error('CSV error on line ' + (i + 2) + '.')
     return r
   })
   let added = 0
   await repo.db.atomic(async () => {
-    const subj = new Map((await repo.db.rows('subjects').toArray()).filter(s => !s.deleted_at).map(s => [(s.name as string).toLocaleLowerCase('pt-BR'), s.id]))
+    const subj = new Map((await repo.db.rows('subjects').toArray()).filter(s => !s.deleted_at).map(s => [(s.name as string).toLocaleLowerCase(), s.id]))
     const key = (a: unknown[]) => a.join('|'), have = new Map<string, number>()
     for (const s of await repo.db.rows('study_sessions').toArray() as unknown as Rows['study_sessions'][]) if (!s.deleted_at) {
       const k = key([s.study_day, s.subject_id, Math.round(s.duration_ms / 6000), s.questions, s.correct, s.note]); have.set(k, (have.get(k) ?? 0) + 1)
     }
     for (const r of parsed) {
-      let id = subj.get(r.name.toLocaleLowerCase('pt-BR'))
-      if (!id) { id = (await repo.addSubject(r.name)).id; subj.set(r.name.toLocaleLowerCase('pt-BR'), id) }
+      let id = subj.get(r.name.toLocaleLowerCase())
+      if (!id) { id = (await repo.addSubject(r.name)).id; subj.set(r.name.toLocaleLowerCase(), id) }
       const k = key([r.day, id, Math.round(r.ms / 6000), r.q, r.c, r.note]), n = have.get(k) ?? 0
       if (n > 0) { have.set(k, n - 1); continue }
       await repo.saveSession({ id: newId(), subject_id: id, study_day: r.day, duration_ms: r.ms, questions: r.q, correct: r.c, note: r.note }, []); added++

@@ -1,0 +1,41 @@
+# Agent guide
+
+Study Panel: a local-first study hours tracker. React 19 + TypeScript + Vite, Dexie (IndexedDB), optional Supabase sync, Electron for Windows. UI text is English. Read `docs/ARCHITECTURE.md` first.
+
+## Commands
+
+```bash
+npm ci
+npm run dev          # http://localhost:5173
+npm run typecheck    # tsc --noEmit
+npm test             # Vitest unit tests (~25s, includes PGlite Postgres)
+npm run build        # required before e2e
+npm run test:e2e     # Playwright on Edge against `vite preview` (:4173)
+npm run exe          # Windows installer + portable into release/
+npm run test:exe     # tests release/win-unpacked
+```
+
+Before e2e, move `.env.local` aside: with Supabase env vars the build connects to a real project and the tests expect a local-only app.
+
+## Where things go
+
+| Change | File |
+| --- | --- |
+| Any write to data | `src/db/repo.ts` (never write Dexie directly from UI) |
+| Read data in a screen | `useData()` from `src/ui/data.tsx` |
+| Pure logic (dates, stats, timer) | `src/domain/*` + a test in `tests/unit/domain.test.ts` |
+| New screen/tab | `src/features/<Name>.tsx` + `TABS` and `Screen` in `src/App.tsx` |
+| Shared UI pieces | `src/ui/kit.tsx` |
+| Table shape | `src/domain/types.ts` + `src/domain/validate.ts` + new `supabase/migrations/00N_*.sql` |
+| App name | `src/brand.ts`, `index.html`, `vite.config.ts`, `package.json` `build.productName`, `electron/main.cjs` `NAME` |
+| Styles | `src/styles.css` (tokens at the top) |
+
+## Rules
+
+- Never edit `supabase/migrations/001_inicial.sql`; it already ran in production. Add a new migration.
+- Keep these names for compatibility: IndexedDB `painel-estudos`, Electron origin `app://painel`, userData folder `painel-estudos`, backup `app: 'painel-estudos'`, localStorage `painel.*`, table `exams` (= Projects in the UI).
+- Only the Supabase public key may appear in config. Never commit `.env.local` or any secret.
+- Every screen except Settings assumes at least one subject; `App.tsx` shows `Welcome` until one exists.
+- Dates are `YYYY-MM-DD` strings in the device's local time zone (`src/domain/dates.ts`).
+- Keep the UI dark and mobile-first; e2e checks no horizontal scroll at 360, 768 and 1280 px.
+- Run `npm run typecheck && npm test` before finishing; run e2e for UI changes.

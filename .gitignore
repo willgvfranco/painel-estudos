@@ -8,3 +8,5 @@ test-results
 playwright-report
 test-results
 *.log
+.claude/
+supabase/.temp/

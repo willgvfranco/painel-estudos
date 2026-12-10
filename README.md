@@ -1,64 +1,64 @@
-# Painel de Estudos
+# Study Panel
 
-App de estudos que funciona sem internet, no Windows, no celular e no navegador.
+**Track the net hours you study, by subject, and see if your pace holds.**
 
-## Usar no Windows
+A local-first study tracker. Press play, pause for breaks, save the session. The home screen shows your hours, daily goal, streak, and a chart of the last 30 days. Works offline, syncs across devices, and runs on the web, as an installable PWA, and as a Windows app.
 
-Depois de `npm run exe`, os programas ficam na pasta `release`:
+![Study screen](docs/images/study.png)
 
-- `PainelEstudos-Instalador-0.1.0.exe`: instala e cria atalho.
-- `PainelEstudos-Portatil-0.1.0.exe`: abre sem instalar.
+## Features
 
-O Windows pode avisar que o programa é desconhecido, porque ele não tem assinatura paga. Clique em **Mais informações** e **Executar assim mesmo**.
+- **Timer that never loses time.** It stores timestamps, not a counter. Close the app, reboot, come back: the clock is right.
+- **Subjects and projects.** A project (an exam, a language, a certificate) groups subjects with weights. The dashboard compares your real time with the target for each subject.
+- **Progress at a glance.** Net hours per day stacked by subject, 7-day average, goal line, streak, week vs. last week.
+- **Questions and mock exams.** Log questions answered and practice-test scores; see accuracy trends and weakest subjects.
+- **Offline first.** Everything is saved on the device (IndexedDB) and synced later.
+- **Optional sync.** Bring your own Supabase project. Row level security, conflict handling, no lost sessions.
+- **Windows app.** Tray timer (pause/resume from the taskbar) and daily automatic backups.
+- **Your data, portable.** Export/import JSON (everything) and CSV (sessions).
 
-Fechar a janela deixa o app na bandeja, perto do relógio. Lá dá para ver o tempo, pausar, continuar e sair.
+![Progress on the home screen](docs/images/progress.png)
 
-Se o `npm run exe` falhar com "could not open file" ou caminho longo, gere por uma letra de unidade:
-`subst P: .` → `cd P:\` → `npx electron-builder --win --publish never` → `subst P: /D`.
+| Dashboard | Mobile |
+| --- | --- |
+| ![Dashboard](docs/images/dashboard.png) | ![Mobile](docs/images/mobile.png) |
 
-## Como o app se organiza
+Screenshots are generated with `npm run shots` from sample data.
 
-- **Matérias**: só nome e cor.
-- **Projetos**: um concurso, um idioma ou qualquer estudo. Ligam matérias e dão peso a cada uma. A mesma matéria pode estar em vários projetos; as horas são da matéria e aparecem em todos. No banco, projeto é a tabela `exams` e o peso é `exam_subjects`.
-- **Estudar**: cronômetro das matérias do projeto escolhido e, abaixo, a evolução: horas líquidas por dia em barras por matéria, meta diária, média de 7 dias e horas de hoje, semana, mês e total por matéria.
-- **Ajustes**: login no Supabase (fica salvo), backup e meta diária. O endereço e a chave pública podem vir de `.env.local` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`), que não vai para o Git.
+## Quick start
 
-## Onde ficam os dados
+```bash
+npm ci
+npm run dev          # http://localhost:5173
+```
 
-Leia [docs/BANCO.md](docs/BANCO.md).
+No account needed: data stays in the browser. To sync between devices, see [docs/SYNC.md](docs/SYNC.md).
 
-## Comandos
+## Scripts
 
-| Comando | O que faz |
-|---|---|
-| `npm install` | Baixa as dependências |
-| `npm run dev` | Abre o site para desenvolver |
-| `npm run app` | Abre o app do Windows sem empacotar |
-| `npm run check` | Gera o site e testa lógica, banco, sincronização e telas |
-| `npm run exe` | Gera os dois executáveis |
-| `npm run test:exe` | Testa o programa empacotado |
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Dev server |
+| `npm run build` | Type-check and build the PWA to `dist/` |
+| `npm test` | Unit tests (Vitest, includes real Postgres via PGlite) |
+| `npm run test:e2e` | End-to-end tests (Playwright + Edge, against `dist/`) |
+| `npm run check` | Build + all tests |
+| `npm run app` | Run the desktop app (Electron) |
+| `npm run exe` | Build the Windows installer and portable `.exe` to `release/` |
+| `npm run test:exe` | Test the packaged `.exe` |
+| `npm run shots` | Regenerate the README screenshots |
 
-Se o Electron reclamar que falta o programa: `node node_modules/electron/install.js`.
+## Tech
 
-## Onde mudar cada coisa
+React 19 · TypeScript · Vite · Dexie (IndexedDB) · Supabase (Postgres + RLS) · Electron · Vitest · Playwright
 
-| Quero mudar | Arquivo |
-|---|---|
-| Uma tela | `src/features/` (um arquivo por tela) |
-| Criar uma aba | `src/App.tsx` |
-| Cores e tamanhos | `src/styles.css` |
-| Cores das matérias e dados iniciais | `src/db/repo.ts` |
-| Contas do painel e alerta de 5 pontos | `src/domain/stats.ts` |
-| Cronômetro | `src/domain/timer.ts` |
-| Algoritmo dos flashcards | `src/domain/srs.ts` |
-| Backup e CSV | `src/db/backup.ts` |
-| Sincronização | `src/sync/engine.ts` (regras), `src/sync/supabase.ts` (servidor) |
-| Janela do Windows | `electron/main.cjs` |
+How it fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Security notes: [SECURITY.md](SECURITY.md).
 
-**Campo novo numa tabela:** mude `src/domain/types.ts`, `src/domain/validate.ts` e crie `supabase/migrations/002_nome.sql`. Não altere o `001` depois de usá-lo. `npm run check` mostra o que faltou.
+## Roadmap
 
-## Testes
+- Android app (Play Store)
+- Tags and flashcards screens (the data layer already supports them)
 
-- `tests/unit`: contas, cronômetro, banco local, backup e sincronização. O SQL roda num Postgres de verdade, sem instalar nada.
-- `tests/e2e`: app no Edge, sem internet, no celular e em dois aparelhos.
-- `tests/exe`: o programa do Windows, inclusive encerrado à força.
+---
+
+© William Franco. All rights reserved.

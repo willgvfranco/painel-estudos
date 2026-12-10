@@ -1,4 +1,4 @@
-/** Formato de cada tabela. Mudou aqui? Mude também validate.ts e supabase/migrations. */
+/** Shape of each table. Changed here? Also change validate.ts and add a migration in supabase/migrations. */
 export interface Base { id: string; updated_at: string; deleted_at: string | null; device_id: string }
 export interface Subject extends Base { name: string; color: string; archived: boolean; sort: number }
 export interface Exam extends Base { name: string; board: string; exam_date: string | null }
@@ -26,9 +26,9 @@ export interface Rows {
   active_timer: ActiveTimer; settings: Settings
 }
 export type Table = keyof Rows
-/** Ordem de envio: pais antes dos filhos. */
+/** Push order: parents before children. */
 export const TABLES: Table[] = ['subjects', 'exams', 'exam_subjects', 'tag_groups', 'tags', 'study_sessions', 'session_tags',
   'mock_exams', 'mock_exam_results', 'flashcards', 'flashcard_tags', 'flashcard_reviews', 'active_timer', 'settings']
-/** O que o chamador informa; o repositório completa o resto. */
+/** What the caller provides; the repository fills in the rest. */
 export type Draft<T extends Table> = Omit<Rows[T], 'updated_at' | 'deleted_at' | 'device_id'> & { deleted_at?: string | null }
 export type AnyRow = Base & Record<string, unknown>

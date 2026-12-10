@@ -14,12 +14,12 @@ function Root() {
   useEffect(() => { found = f => set(() => f) }, [])
   return <App update={u} />
 }
-/** No Windows: toda mudança vira também um arquivo na pasta Documentos. */
+/** Desktop: every change is also written to a backup file in Documents. */
 function autoBackup() {
   let t = 0
   liveQuery(() => dump(db)).subscribe(d => { clearTimeout(t); t = window.setTimeout(() => { window.desktop!.saveBackup(JSON.stringify(d)).catch(console.error) }, 1500) })
 }
-/** No Windows: o cronômetro aparece na bandeja e dá para pausar ou continuar por lá. */
+/** Desktop: the timer shows in the system tray, which can pause or resume it. */
 function tray() {
   const dk = window.desktop!
   if (!dk.trayState || !dk.onTrayToggle) return
@@ -41,4 +41,4 @@ async function start() {
   if (window.desktop) { autoBackup(); tray() }
   else if ('serviceWorker' in navigator && import.meta.env.PROD) { const up = registerSW({ onNeedRefresh: () => found(() => void up(true)) }) }
 }
-start().catch(e => { document.getElementById('root')!.textContent = 'Não foi possível abrir os dados: ' + e.message })
+start().catch(e => { document.getElementById('root')!.textContent = 'Could not open your data: ' + e.message })

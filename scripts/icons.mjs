@@ -1,4 +1,4 @@
-// Desenha os ícones do app. Rode de novo se mudar as cores: node scripts/icons.mjs
+// Draws the app icons with no dependencies. Run again after changing colors: npm run icons
 import { deflateSync, crc32 } from 'node:zlib'
 import { mkdirSync, writeFileSync } from 'node:fs'
 function png(n) {
@@ -8,7 +8,7 @@ function png(n) {
     for (let k = 0; k < 4; k++) {
       const u = (x + (k % 2) / 2 + .25) / n - .5, v = (y + (k >> 1) / 2 + .25) / n - .5, d = Math.hypot(u, v)
       const ring = d > .27 && d < .335, on = ring && !(u < 0 && v < 0), tri = u > -.075 && u < .13 && Math.abs(v) < (.13 - u) * .62
-      const c = on ? [51, 140, 237] : ring ? [60, 70, 84] : tri ? [242, 242, 242] : [18, 18, 18]
+      const c = on ? [79, 140, 255] : ring ? [43, 49, 60] : tri ? [238, 241, 245] : [14, 16, 20]
       r += c[0] / 4; g += c[1] / 4; b += c[2] / 4
     }
     raw.set([r, g, b, 255], y * (n * 4 + 1) + 1 + x * 4)

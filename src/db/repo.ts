@@ -6,50 +6,52 @@ import { dayOf, noon } from '../domain/dates'
 import { elapsed, emptyTimer, pause, play, type TimerState } from '../domain/timer'
 
 const NS = '6f1c2a52-7d3e-5b54-9c1b-2f8f7a3d9e10'
-/** Mesmo texto, mesmo ID: dois aparelhos offline não criam duplicatas. */
+/** Same text, same id: two offline devices never create duplicates. */
 export const fixedId = (...parts: string[]) => v5(parts.join('/'), NS)
 export const newId = () => v4()
 export const TIMER_ID = fixedId('timer'), SETTINGS_ID = fixedId('settings')
 export const COLORS = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263']
-const EPOCH = '2000-01-01T00:00:00.000Z'
-
-const SEED_SUBJECTS: [string, number][] = [['Direito Tributário', 5], ['Contabilidade', 4], ['Português', 3], ['Raciocínio Lógico', 2],
-  ['Direito Constitucional', 2], ['Direito Administrativo', 2], ['Legislação Municipal (ISS Blumenau)', 3], ['Economia', 4]]
-const SEED_TAGS: [string, string[]][] = [['Tipo', ['Teoria', 'Questões', 'Revisão', 'Lei seca']], ['Fonte', ['Videoaula', 'PDF', 'Prova FURB']], ['Assunto', []]]
-export const EXAM_ID = fixedId('exam', 'auditor'), TOPIC_GROUP = fixedId('group', 'Assunto'), TYPE_GROUP = fixedId('group', 'Tipo')
-export const QUESTIONS_TAG = fixedId('tag', 'Tipo', 'Questões')
+/** Old timestamp: any change made on another device beats first-run defaults. */
+export const EPOCH = '2000-01-01T00:00:00.000Z'
+/** Optional demo content offered on the welcome screen. Fixed ids, so loading it twice is harmless. */
+export const SAMPLE = { project: 'Sample exam', subjects: [['Math', 3], ['Economics', 3], ['Law', 2], ['English', 2], ['Logic', 2], ['Accounting', 1]] as [string, number][] }
+export const SAMPLE_EXAM = fixedId('exam', 'sample')
 
 export class Repo {
   constructor(readonly db: DB, private clock: () => number = Date.now) {}
   now() { return this.clock() }
   nowIso() { return new Date(this.clock()).toISOString() }
 
-  /** Prepara o primeiro uso. Pode rodar de novo sem duplicar. */
+  /** First run on a device: only the settings row and the timer row. Safe to run again. */
   async init() {
     await this.db.atomic(async () => {
       if (!await this.db.get('device_id')) await this.db.set('device_id', newId())
       if (await this.db.get('seeded')) return
-      const rows: [Table, Record<string, unknown>][] = [['exams', { id: EXAM_ID, name: 'Auditor Fiscal Blumenau', board: 'FURB', exam_date: null }],
-        ['exams', { id: fixedId('exam', 'economista'), name: 'Economista Blumenau', board: 'FURB', exam_date: null }]]
-      SEED_SUBJECTS.forEach(([name, weight], i) => {
-        const id = fixedId('subject', name)
-        rows.push(['subjects', { id, name, color: COLORS[i], archived: false, sort: i }])
-        rows.push(['exam_subjects', { id: fixedId('es', EXAM_ID, id), exam_id: EXAM_ID, subject_id: id, weight }])
-        rows.push(['exam_subjects', { id: fixedId('es', fixedId('exam', 'economista'), id), exam_id: fixedId('exam', 'economista'), subject_id: id, weight: 1 }])
-      })
-      SEED_TAGS.forEach(([g, tags], i) => {
-        const gid = fixedId('group', g)
-        rows.push(['tag_groups', { id: gid, name: g, sort: i }])
-        tags.forEach(n => rows.push(['tags', { id: fixedId('tag', g, n), group_id: gid, name: n, archived: false }]))
-      })
-      rows.push(['active_timer', { id: TIMER_ID, ...emptyTimer(fixedId('first-session'), null) }])
-      rows.push(['settings', { id: SETTINGS_ID, active_exam_id: EXAM_ID, daily_goal_min: 360, pomodoro_min: 25, retention: 0.9 }])
-      // Data antiga: qualquer mudança feita em outro aparelho vence os dados iniciais.
+      await this.seed([['active_timer', { id: TIMER_ID, ...emptyTimer(fixedId('first-session'), null) }],
+        ['settings', { id: SETTINGS_ID, active_exam_id: null, daily_goal_min: 120, pomodoro_min: 25, retention: 0.9 }]])
+      await this.db.set('seeded', true)
+    })
+  }
+  /** Writes default rows with an old timestamp, skipping rows that already exist. */
+  async seed(rows: [Table, Record<string, unknown>][]) {
+    await this.db.atomic(async () => {
       for (const [t, r] of rows) if (!await this.db.rows(t).get(r.id as string)) {
         await this.db.rows(t).put({ deleted_at: null, device_id: 'seed', updated_at: EPOCH, ...r } as AnyRow)
         await this.enqueue(t, r.id as string)
       }
-      await this.db.set('seeded', true)
+    })
+  }
+  /** Sample subjects linked to a sample project, so a new user can explore the app right away. */
+  async loadSample() {
+    await this.db.atomic(async () => {
+      const n = await this.db.rows('subjects').count()
+      if (!await this.db.rows('exams').get(SAMPLE_EXAM)) await this.put('exams', { id: SAMPLE_EXAM, name: SAMPLE.project, board: '', exam_date: null })
+      for (const [i, [name, weight]] of SAMPLE.subjects.entries()) {
+        const id = fixedId('subject', 'sample', name)
+        if (!await this.db.rows('subjects').get(id)) await this.put('subjects', { id, name, color: COLORS[(n + i) % COLORS.length]!, archived: false, sort: n + i })
+        await this.setWeight(SAMPLE_EXAM, id, weight)
+      }
+      await this.setSettings({ active_exam_id: SAMPLE_EXAM })
     })
   }
   private enqueue(table: Table, id: string) { return this.db.outbox.put({ key: table + ':' + id, table, id, error: null }) }
@@ -69,13 +71,13 @@ export class Repo {
   async patch<T extends Table>(table: T, id: string, change: Partial<Rows[T]>) {
     return this.db.atomic(async () => {
       const old = await this.db.rows(table).get(id)
-      if (!old) throw Error('Item não encontrado.')
+      if (!old) throw Error('Item not found.')
       return this.put(table, { ...old, ...change } as unknown as Draft<T>)
     })
   }
   remove(table: Table, id: string) { return this.patch(table, id, { deleted_at: this.nowIso() } as never) }
 
-  /** Liga um conjunto de tags a uma sessão ou a um flashcard. */
+  /** Links a set of tags to a session or a flashcard. */
   private async setTags(table: 'session_tags' | 'flashcard_tags', owner: string, tags: string[]) {
     const key = table === 'session_tags' ? 'session_id' : 'flashcard_id', want = new Set(tags)
     const now = (await this.db.rows(table).toArray()).filter(r => r[key] === owner)
@@ -84,14 +86,14 @@ export class Repo {
       await this.put(table, { id: fixedId(table, owner, tag_id), [key]: owner, tag_id } as never)
   }
 
-  // ---- matérias, concursos e tags
+  // ---- subjects, projects and tags
   async unique(table: 'subjects' | 'tags' | 'tag_groups' | 'exams', name: string, id?: string, group?: string) {
-    const n = name.trim().toLocaleLowerCase('pt-BR')
-    if (!n) throw Error('Informe o nome.')
-    const same = (await this.db.rows(table).toArray()).find(r => !r.deleted_at && r.id !== id && (r.name as string).toLocaleLowerCase('pt-BR') === n && (!group || r.group_id === group))
-    if (same) throw Error(same.archived ? 'Esse nome já existe entre os removidos. Restaure-o.' : 'Esse nome já existe.')
+    const n = name.trim().toLocaleLowerCase()
+    if (!n) throw Error('Enter a name.')
+    const same = (await this.db.rows(table).toArray()).find(r => !r.deleted_at && r.id !== id && (r.name as string).toLocaleLowerCase() === n && (!group || r.group_id === group))
+    if (same) throw Error(same.archived ? 'That name already exists among archived items. Restore it instead.' : 'That name already exists.')
   }
-  /** A matéria nasce solta. Peso só existe dentro de um projeto (setWeight). */
+  /** A subject starts unlinked. Weights only exist inside a project (setWeight). */
   async addSubject(name: string, color?: string) {
     return this.db.atomic(async () => {
       await this.unique('subjects', name)
@@ -103,23 +105,23 @@ export class Repo {
   async archiveSubject(id: string) {
     return this.db.atomic(async () => {
       const t = await this.timer()
-      if (t.subject_id === id && elapsed(t, this.now()) > 0) throw Error('Salve ou descarte o cronômetro desta matéria antes.')
-      if ((await this.db.rows('subjects').toArray()).filter(s => !s.deleted_at && !s.archived).length < 2) throw Error('Mantenha pelo menos uma matéria.')
+      if (t.subject_id === id && elapsed(t, this.now()) > 0) throw Error('Save or discard the timer for this subject first.')
+      if ((await this.db.rows('subjects').toArray()).filter(s => !s.deleted_at && !s.archived).length < 2) throw Error('Keep at least one subject.')
       if (t.subject_id === id) await this.patch('active_timer', TIMER_ID, { subject_id: null })
       await this.patch('subjects', id, { archived: true })
     })
   }
   restoreSubject(id: string) { return this.patch('subjects', id, { archived: false }) }
-  /** Peso nulo tira a matéria do projeto. As horas dela não mudam. */
+  /** A null weight removes the subject from the project. Its hours stay. */
   async setWeight(exam_id: string, subject_id: string, weight: number | null) {
     const id = fixedId('es', exam_id, subject_id)
     if (weight === null) { if (await this.db.rows('exam_subjects').get(id)) await this.remove('exam_subjects', id); return }
     await this.put('exam_subjects', { id, exam_id, subject_id, weight })
   }
-  // Projeto = tabela exams. Um projeto liga matérias com peso; as horas são da matéria e valem em todos os projetos dela.
+  // Project = table `exams`. A project links subjects with weights; hours belong to the subject and count in every project that uses it.
   async addExam(name: string) { await this.unique('exams', name); return this.put('exams', { id: newId(), name: name.trim(), board: '', exam_date: null }) }
   async editExam(id: string, name: string, exam_date: string | null) { await this.unique('exams', name, id); return this.patch('exams', id, { name: name.trim(), exam_date }) }
-  /** Apaga o projeto e as ligações dele. Matérias e horas ficam. */
+  /** Deletes the project and its links. Subjects and hours stay. */
   async removeExam(id: string) {
     return this.db.atomic(async () => {
       for (const r of await this.db.rows('exam_subjects').toArray()) if (r.exam_id === id && !r.deleted_at) await this.remove('exam_subjects', r.id)
@@ -140,7 +142,7 @@ export class Repo {
   async settings() { return await this.db.rows('settings').get(SETTINGS_ID) as unknown as Rows['settings'] }
   setSettings(c: Partial<Rows['settings']>) { return this.patch('settings', SETTINGS_ID, c) }
 
-  // ---- cronômetro
+  // ---- timer
   async timer() { return await this.db.rows('active_timer').get(TIMER_ID) as unknown as Rows['active_timer'] }
   private setTimer(t: TimerState) { return this.put('active_timer', { id: TIMER_ID, session_id: t.session_id, subject_id: t.subject_id, running_since: t.running_since, accumulated_ms: t.accumulated_ms, started_at: t.started_at }) }
   async play(subject_id: string) {
@@ -151,7 +153,7 @@ export class Repo {
     })
   }
   async pause() { return this.db.atomic(async () => this.setTimer(pause(await this.timer(), this.now()))) }
-  /** Troca de matéria. Com tempo no relógio, salva a sessão atual e começa outra. */
+  /** Switches subject. If the clock has time, saves the current session and starts a new one. */
   async switchSubject(subject_id: string) {
     return this.db.atomic(async () => {
       const t = await this.timer()
@@ -166,14 +168,14 @@ export class Repo {
   async saveTimer(o: { duration_ms?: number; questions?: number; correct?: number; tags?: string[]; note?: string }) {
     return this.db.atomic(async () => {
       const t = await this.timer(), ms = o.duration_ms ?? elapsed(t, this.now())
-      if (!t.subject_id || !t.started_at) throw Error('O relógio está zerado.')
+      if (!t.subject_id || !t.started_at) throw Error('The timer is empty.')
       await this.put('study_sessions', { id: t.session_id, subject_id: t.subject_id, started_at: t.started_at, study_day: dayOf(t.started_at), duration_ms: Math.round(ms), questions: o.questions ?? 0, correct: o.correct ?? 0, note: o.note ?? '' })
       await this.setTags('session_tags', t.session_id, o.tags ?? [])
       await this.setTimer(emptyTimer(newId(), t.subject_id))
       return t.session_id
     })
   }
-  /** Descartar deixa uma marca de apagado, para o tempo não "voltar" de outro aparelho. */
+  /** Discarding leaves a deleted marker, so the time does not come back from another device. */
   async discardTimer() {
     return this.db.atomic(async () => {
       const t = await this.timer()
@@ -184,23 +186,23 @@ export class Repo {
       return { ...t, accumulated_ms: ms }
     })
   }
-  /** Desfaz o descarte, pausado. */
+  /** Undoes a discard, paused. */
   async undoDiscard(t: TimerState) {
     return this.db.atomic(async () => {
-      if (elapsed(await this.timer(), this.now()) > 0) throw Error('Já existe outro cronômetro em uso.')
+      if (elapsed(await this.timer(), this.now()) > 0) throw Error('Another timer is already running.')
       return this.setTimer({ ...t, session_id: newId(), running_since: null })
     })
   }
   async recoverDraft(id: string) {
     return this.db.atomic(async () => {
       const d = await this.db.drafts.get(id)
-      if (!d?.subject_id || d.ms < 1) throw Error('Rascunho sem matéria ou tempo.')
-      await this.put('study_sessions', { id: d.id, subject_id: d.subject_id, started_at: d.started_at, study_day: dayOf(d.started_at), duration_ms: Math.round(d.ms), questions: 0, correct: 0, note: 'Recuperada' })
+      if (!d?.subject_id || d.ms < 1) throw Error('Draft has no subject or time.')
+      await this.put('study_sessions', { id: d.id, subject_id: d.subject_id, started_at: d.started_at, study_day: dayOf(d.started_at), duration_ms: Math.round(d.ms), questions: 0, correct: 0, note: 'Recovered' })
       await this.db.drafts.delete(id)
     })
   }
 
-  // ---- sessões e questões
+  // ---- sessions and questions
   async saveSession(s: Pick<Session, 'id' | 'subject_id' | 'study_day' | 'duration_ms' | 'questions' | 'correct' | 'note'>, tags: string[]) {
     return this.db.atomic(async () => {
       const old = await this.db.rows('study_sessions').get(s.id)
@@ -213,7 +215,7 @@ export class Repo {
     return this.db.atomic(async () => { for (const x of list) await this.saveSession({ id: newId(), study_day: day, duration_ms: 0, note: '', ...x }, tags) })
   }
 
-  // ---- simulados
+  // ---- mock exams
   async saveMock(m: Draft<'mock_exams'>, results: { subject_id: string; questions: number; correct: number }[]) {
     return this.db.atomic(async () => {
       await this.put('mock_exams', m)
@@ -230,7 +232,7 @@ export class Repo {
     })
   }
 
-  // ---- flashcards
+  // ---- flashcards (data layer only; no screen yet)
   async saveCards(cards: { id?: string; subject_id: string; front: string; back: string; initial_level: number }[], tags: string[]) {
     return this.db.atomic(async () => {
       for (const c of cards) {

@@ -1,6 +1,6 @@
 import { TABLES, type AnyRow, type Table } from './types'
 import { isDay } from './dates'
-/** Barreira única: gravação, importação e servidor passam por estas regras. */
+/** Single gate: local writes, imports and server data all pass these rules. */
 type Check = (v: unknown) => boolean
 const str = (max: number, min = 0): Check => v => typeof v === 'string' && v.length <= max && v.trim().length >= min
 const uuid: Check = v => typeof v === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v)
@@ -31,12 +31,12 @@ const BASE: Record<string, Check> = { id: uuid, updated_at: ts, deleted_at: opt(
 export const FIELDS = (t: Table) => [...Object.keys(BASE), ...Object.keys(SHAPE[t])]
 
 export function problem(table: Table, row: AnyRow): string | null {
-  for (const [k, c] of Object.entries({ ...BASE, ...SHAPE[table] })) if (!c(row[k])) return `${table}.${k} inválido`
-  if ('correct' in row && (row.correct as number) > (row.questions as number)) return 'Acertos não podem passar das questões.'
-  if (table === 'study_sessions' && !row.deleted_at && !row.duration_ms && !row.questions) return 'Informe tempo ou questões.'
+  for (const [k, c] of Object.entries({ ...BASE, ...SHAPE[table] })) if (!c(row[k])) return `Invalid ${table}.${k}`
+  if ('correct' in row && (row.correct as number) > (row.questions as number)) return 'Correct answers cannot exceed questions.'
+  if (table === 'study_sessions' && !row.deleted_at && !row.duration_ms && !row.questions) return 'Enter time or questions.'
   return null
 }
-/** Só os campos conhecidos: nada estranho de um arquivo entra no banco. */
+/** Known fields only: nothing unexpected from a file reaches the database. */
 export const clean = (t: Table, row: Record<string, unknown>) => Object.fromEntries(FIELDS(t).map(k => [k, row[k]])) as AnyRow
 
 const REFS: Partial<Record<Table, [string, Table][]>> = {
@@ -49,17 +49,17 @@ const REFS: Partial<Record<Table, [string, Table][]>> = {
 export type Dump = { app: 'painel-estudos'; version: 1; exported_at: string; tables: Record<Table, AnyRow[]> }
 export function checkDump(raw: unknown): Dump {
   const d = raw as Dump
-  if (!d || d.app !== 'painel-estudos' || d.version !== 1 || typeof d.tables !== 'object' || !d.tables) throw Error('Este arquivo não é um backup do Painel de Estudos.')
+  if (!d || d.app !== 'painel-estudos' || d.version !== 1 || typeof d.tables !== 'object' || !d.tables) throw Error('This file is not a backup from this app.')
   const out = {} as Record<Table, AnyRow[]>, ids = {} as Record<Table, Set<string>>
   for (const t of TABLES) {
     const list = d.tables[t] ?? []
-    if (!Array.isArray(list)) throw Error(`Tabela ${t} inválida no backup.`)
+    if (!Array.isArray(list)) throw Error(`Invalid table ${t} in the backup.`)
     out[t] = list.map(r => clean(t, r as AnyRow))
-    for (const r of out[t]) { const p = problem(t, r); if (p) throw Error('Backup com erro: ' + p) }
+    for (const r of out[t]) { const p = problem(t, r); if (p) throw Error('Backup has an error: ' + p) }
     ids[t] = new Set(out[t].map(r => r.id))
-    if (ids[t].size !== out[t].length) throw Error(`Backup com itens repetidos em ${t}.`)
+    if (ids[t].size !== out[t].length) throw Error(`Backup has duplicate items in ${t}.`)
   }
   for (const t of TABLES) for (const [k, ref] of REFS[t] ?? []) for (const r of out[t])
-    if (r[k] !== null && !ids[ref].has(r[k] as string)) throw Error(`Backup incompleto: ${t} aponta para um item que falta em ${ref}.`)
+    if (r[k] !== null && !ids[ref].has(r[k] as string)) throw Error(`Incomplete backup: ${t} points to a missing item in ${ref}.`)
   return { app: 'painel-estudos', version: 1, exported_at: String(d.exported_at ?? ''), tables: out }
 }

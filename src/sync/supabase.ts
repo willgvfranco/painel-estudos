@@ -2,20 +2,20 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Change, Pulled, PushResult, Remote } from './engine'
 export interface Config { url: string; key: string }
 const KEY = 'painel.supabase'
-/** Só aceita chave pública. A chave secreta daria acesso a tudo. */
+/** Accepts only a public key. A secret key would bypass row level security. */
 export function checkConfig(c: Config): Config {
   const url = c.url.trim().replace(/\/+$/, ''), key = c.key.trim()
   let u: URL
-  try { u = new URL(url) } catch { throw Error('Endereço inválido.') }
-  if (u.protocol !== 'https:' && u.hostname !== 'localhost' && u.hostname !== '127.0.0.1') throw Error('O endereço precisa começar com https.')
-  if (key.length < 20) throw Error('Chave inválida.')
+  try { u = new URL(url) } catch { throw Error('Invalid URL.') }
+  if (u.protocol !== 'https:' && u.hostname !== 'localhost' && u.hostname !== '127.0.0.1') throw Error('The URL must start with https.')
+  if (key.length < 20) throw Error('Invalid key.')
   let role = ''
-  try { role = JSON.parse(atob(key.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/'))).role } catch { /* chave nova, sem JWT */ }
-  if (key.startsWith('sb_secret_') || role === 'service_role') throw Error('Essa é a chave secreta. Use a chave pública (anon ou publishable).')
+  try { role = JSON.parse(atob(key.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/'))).role } catch { /* new-style key, not a JWT */ }
+  if (key.startsWith('sb_secret_') || role === 'service_role') throw Error('That is a secret key. Use the public key (anon or publishable).')
   return { url: u.origin, key }
 }
 export function loadConfig(): Config | null {
-  try { const s = localStorage.getItem(KEY); if (s) return checkConfig(JSON.parse(s)) } catch { /* ignora */ }
+  try { const s = localStorage.getItem(KEY); if (s) return checkConfig(JSON.parse(s)) } catch { /* ignore */ }
   const url = import.meta.env.VITE_SUPABASE_URL, key = import.meta.env.VITE_SUPABASE_KEY
   try { return url && key ? checkConfig({ url, key }) : null } catch { return null }
 }
