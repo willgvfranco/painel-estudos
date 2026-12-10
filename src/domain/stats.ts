@@ -58,7 +58,11 @@ export function groupKeys(x: Entry, by: string, groupOf: (tag: string) => string
 }
 export function groupBy(a: Entry[], by: string, groupOf: (tag: string) => string | undefined) {
   const m = new Map<string, Entry[]>()
-  for (const x of a) for (const k of groupKeys(x, by, groupOf)) m.get(k)?.push(x) ?? m.set(k, [x])
+  for (const x of a) for (const k of groupKeys(x, by, groupOf)) {
+    const list = m.get(k)
+    if (list) list.push(x)
+    else m.set(k, [x])
+  }
   return m
 }
 export const prevRange = (from: string, to: string) => { const n = diffDays(from, to) + 1; return { from: addDays(from, -n), to: addDays(from, -1) } }

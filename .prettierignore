@@ -1,0 +1,11 @@
+dist
+release
+coverage
+playwright-report
+test-results
+public
+docs/images
+package-lock.json
+*.md
+*.yml
+.engage-tmp

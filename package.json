@@ -4,7 +4,24 @@
   "private": true,
   "type": "module",
   "description": "Local-first study hours tracker: timer, subjects, projects with weights, progress charts. Web, PWA and Windows.",
+  "keywords": [
+    "study",
+    "tracker",
+    "timer",
+    "pomodoro",
+    "local-first",
+    "pwa",
+    "electron",
+    "react",
+    "dexie",
+    "supabase"
+  ],
   "author": "William Franco",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": ""
+  },
   "main": "electron/main.cjs",
   "engines": {
     "node": ">=26 <27"
@@ -17,12 +34,15 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:exe": "playwright test -c playwright.exe.config.ts",
-    "check": "npm run build && npm test && npm run test:e2e",
+    "check": "npm run lint && npm run format:check && npm run build && npm test && npm run test:e2e",
     "app": "npm run build && electron .",
     "exe": "npm run build && electron-builder --win --publish never",
     "typecheck": "tsc --noEmit",
     "icons": "node scripts/icons.mjs",
-    "shots": "playwright test -c playwright.shots.config.ts"
+    "shots": "playwright test -c playwright.shots.config.ts",
+    "lint": "oxlint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "build": {
     "appId": "br.painelestudos.app",
@@ -72,10 +92,11 @@
     "electron": "^45.6.0",
     "electron-builder": "^26.18.0",
     "fake-indexeddb": "^6.2.8",
+    "oxlint": "^1.97.0",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
-  },
-  "license": "UNLICENSED"
+  }
 }

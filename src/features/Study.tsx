@@ -11,7 +11,7 @@ import { balance, clock, hm, inRange, pct, totals } from '../domain/stats'
 import { longDay, monthOf, monthStart, today } from '../domain/dates'
 
 export function useNow(on: boolean) {
-  const [now, set] = useState(Date.now())
+  const [now, set] = useState(() => Date.now())
   useEffect(() => {
     const tick = () => set(Date.now()); tick()
     const id = on ? setInterval(tick, 250) : 0
@@ -42,6 +42,8 @@ export function TimerWatcher() {
       beep(); toast(`${settings.pomodoro_min}-minute block done. Take a short break? The clock keeps running.`)
       if ('Notification' in window && Notification.permission === 'granted' && document.hidden) try { new Notification('Block done', { body: 'The clock keeps running.' }) } catch { /* not supported */ }
     }
+    // Intentional: a pause or resume must not trigger the block alert, only a new block (n).
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [n, timer.session_id, settings.pomodoro_min])
   useEffect(() => {
     let lock: WakeLockSentinel | null = null, off = false
