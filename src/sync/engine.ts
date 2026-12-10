@@ -15,8 +15,10 @@ export const wins = (a: AnyRow, b: AnyRow) => a.updated_at !== b.updated_at ? a.
 const TS = ['updated_at', 'deleted_at', 'started_at', 'running_since', 'reviewed_at']
 /** Postgres returns timestamps in another format; normalize everything to ISO with Z. */
 export function normalize(table: Table, r: Record<string, unknown>) {
+  // Never trust the server's table name or row shape: an unknown table would skip validation.
+  if (!TABLES.includes(table) || !r || typeof r !== 'object' || Array.isArray(r)) throw Error('Server sent invalid data.')
   const row = clean(table, r) as Record<string, unknown>
-  for (const k of TS) if (typeof row[k] === 'string') row[k] = new Date(row[k] as string).toISOString()
+  for (const k of TS) if (typeof row[k] === 'string' && !isNaN(Date.parse(row[k] as string))) row[k] = new Date(row[k] as string).toISOString()
   const p = problem(table, row as AnyRow)
   if (p) throw Error('Server sent invalid data: ' + p)
   return row as AnyRow
@@ -46,6 +48,7 @@ export class Sync {
     for (;;) {
       const since = (await this.db.get<number>('cursor')) ?? 0
       const list = await this.remote.pull(since, PAGE)
+      if (!Array.isArray(list) || list.some(x => !x || !Number.isSafeInteger(x.rev) || x.rev < 0)) throw Error('Server sent invalid data.')
       if (!list.length) return n
       const rows = list.map(x => ({ table: x.table, row: normalize(x.table, x.row) }))
       await this.db.atomic(async () => {
