@@ -3,7 +3,7 @@ import { useData } from './data'
 import { useOnce, checkQA, Modal, toast, attempt } from './kit'
 import { repo } from '../core'
 import { newId } from '../db/repo'
-import { clock, pct, type Entry } from '../domain/stats'
+import { clock, lastNotes, pct, type Entry } from '../domain/stats'
 import { today, isDay } from '../domain/dates'
 /** Saves the timer, edits a session, or logs one by hand. */
 export function SessionEditor({ entry, timerMs, onClose }: { entry?: Entry; timerMs?: number; onClose: () => void }) {
@@ -22,7 +22,8 @@ export function SessionEditor({ entry, timerMs, onClose }: { entry?: Entry; time
     [note, setNote] = useState(entry?.note ?? ''),
     [err, setErr] = useState(''),
     once = useOnce()
-  const qa = checkQA(q, c)
+  const qa = checkQA(q, c),
+    last = lastNotes(d.entries.filter(e => e.id !== entry?.id)).get(subject)?.note
   const save = async () => {
     const m = Number(min.replace(',', '.') || 0),
       base = entry?.duration_ms ?? timerMs ?? 0,
@@ -101,8 +102,13 @@ export function SessionEditor({ entry, timerMs, onClose }: { entry?: Entry; time
         <b style={{ minWidth: 50 }}>{qa.q && !qa.error ? pct(qa.c / qa.q) : ''}</b>
       </div>
       <label className="mt">
-        Note
-        <input maxLength={2000} value={note} onChange={e => setNote(e.target.value)} />
+        Where you stopped (optional)
+        <input
+          maxLength={120}
+          value={note}
+          placeholder={last ? 'Last time: ' + last : 'e.g. PDF summary, page 4'}
+          onChange={e => setNote(e.target.value)}
+        />
       </label>
       <p className="alert" role="alert">
         {err}

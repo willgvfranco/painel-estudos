@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Dashboard: pick a project or "All projects" for both Summary and Trends.
+- "Where you left off": the latest session note of each subject on the Dashboard, and "Last time: …" on the
+  Study timer. The session note field is now "Where you stopped" (up to 120 characters).
+
 ## [1.0.0] - 2026-12-09
 
 First public release.

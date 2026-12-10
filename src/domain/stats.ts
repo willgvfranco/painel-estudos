@@ -33,6 +33,17 @@ export function streak(a: Entry[], day: string) {
   return n
 }
 
+/** Latest session with a note, per subject: "where I stopped" for the next pick-up. */
+export function lastNotes(a: Entry[]) {
+  const m = new Map<string, Entry>()
+  for (const x of a) {
+    if (!x.note.trim()) continue
+    const old = m.get(x.subject_id)
+    if (!old || x.started_at > old.started_at) m.set(x.subject_id, x)
+  }
+  return m
+}
+
 export interface Balance {
   subject_id: string
   weight: number

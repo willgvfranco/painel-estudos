@@ -352,6 +352,51 @@ small {
   font-size: var(--fs-md);
   padding: var(--sp3) 0 0;
 }
+/* "Where you left off": subject, its latest note, the day. */
+.notes {
+  list-style: none;
+  margin: var(--sp3) 0 0;
+  padding: 0;
+}
+.notes li {
+  display: grid;
+  grid-template-columns: minmax(0, 10em) minmax(0, 1fr) auto;
+  gap: var(--sp3);
+  align-items: baseline;
+  padding: var(--sp2) 0;
+  border-top: 1px solid var(--line);
+}
+.notes li:first-child {
+  border-top: 0;
+}
+.notes .nm,
+.notes .tx {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notes .mut {
+  font-size: var(--fs-sm);
+}
+@media (max-width: 700px) {
+  .notes li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--sp1) var(--sp3);
+  }
+  .notes .tx {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    white-space: normal;
+  }
+}
+.stage .last {
+  color: var(--mut-tint);
+  font-size: var(--fs-sm);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .loading {
   display: flex;
   align-items: center;

@@ -7,7 +7,7 @@ import { Questions } from './Questions'
 import { Progress } from './Progress'
 import { repo } from '../core'
 import { blocks, elapsed, maybeForgotten } from '../domain/timer'
-import { balance, clock, hm, inRange, pct, totals } from '../domain/stats'
+import { balance, clock, hm, inRange, lastNotes, pct, totals } from '../domain/stats'
 import { longDay, monthOf, monthStart, today } from '../domain/dates'
 
 export function useNow(on: boolean) {
@@ -132,7 +132,8 @@ function Timer({ go }: { go: (h: string) => void }) {
     chosen && !chosen.archived && (d.active.includes(chosen) || elapsed(timer, now) > 0)
       ? chosen
       : (d.subj.get(recent ?? '') ?? d.active[0]!)
-  const options = d.active.includes(s) ? d.active : [s, ...d.active]
+  const options = d.active.includes(s) ? d.active : [s, ...d.active],
+    lastNote = lastNotes(d.entries.filter(e => e.subject_id === s.id)).get(s.id)?.note
   const [save, setSave] = useState<number | null>(null),
     [adding, setAdding] = useState(false),
     [drop, setDrop] = useState(false)
@@ -186,6 +187,11 @@ function Timer({ go }: { go: (h: string) => void }) {
             ))}
             <option value="new">+ New subject</option>
           </select>
+          {lastNote && (
+            <span className="last" title={lastNote}>
+              Last time: {lastNote}
+            </span>
+          )}
           {d.project && (
             <button
               className="chip"

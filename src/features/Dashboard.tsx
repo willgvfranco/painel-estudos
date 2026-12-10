@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useData } from '../ui/data'
+import type { Exam } from '../domain/types'
 import { Bar, Dot, LineChart, Seg, Select, SubjectChips, SubjectName, Tiles } from '../ui/kit'
 import {
   accDelta,
@@ -7,6 +8,7 @@ import {
   groupBy,
   hm,
   inRange,
+  lastNotes,
   matches,
   metricOf,
   noFilter,
@@ -36,11 +38,33 @@ import {
   weekday,
 } from '../domain/dates'
 
+/** What the dashboard looks at: one project (its subjects and weights) or everything. */
+interface Scope {
+  project: Exam | null
+  /** Subject ids of the project; null = every subject. */
+  ids: Set<string> | null
+  weights: Map<string, number>
+}
+function useScope(id: string): Scope {
+  const d = useData(),
+    project = d.exams.find(e => e.id === id) ?? null
+  const links = project ? d.links.filter(l => l.exam_id === project.id) : []
+  // Same rule as data.tsx: a project without subjects shows everything.
+  return {
+    project,
+    ids: links.length ? new Set(links.map(l => l.subject_id)) : null,
+    weights: new Map(links.map(l => [l.subject_id, l.weight])),
+  }
+}
+
 export function Dashboard() {
-  const [v, set] = useState<'s' | 't'>('s')
+  const d = useData(),
+    [v, set] = useState<'s' | 't'>('s'),
+    [p, setP] = useState(d.project?.id ?? ''),
+    scope = useScope(p)
   return (
     <>
-      <div style={{ marginBottom: 16 }}>
+      <div className="row" style={{ marginBottom: 16 }}>
         <Seg
           label="View"
           value={v}
@@ -50,8 +74,16 @@ export function Dashboard() {
           ]}
           onChange={set}
         />
+        {d.exams.length > 0 && (
+          <Select
+            label="Project"
+            value={p}
+            onChange={setP}
+            options={[['', 'All projects'], ...d.exams.map(e => [e.id, e.name] as [string, string])]}
+          />
+        )}
       </div>
-      {v === 's' ? <Summary /> : <Trends />}
+      {v === 's' ? <Summary key={p} scope={scope} /> : <Trends key={p} scope={scope} />}
     </>
   )
 }
@@ -61,19 +93,23 @@ export const useSubjectOptions = (): [string, string][] => [
 ]
 const nice = (v: number, s: number) => Math.max(s, Math.ceil(v / s) * s)
 
-function Summary() {
+const inScope = (sc: Scope) => (e: { subject_id: string }) => !sc.ids || sc.ids.has(e.subject_id)
+
+function Summary({ scope }: { scope: Scope }) {
   const d = useData(),
     [m, setM] = useState(monthOf(today())),
     [s, setS] = useState(''),
-    subOpts = useSubjectOptions()
+    subOpts = useSubjectOptions().filter(([id]) => !id || inScope(scope)({ subject_id: id }))
   const first = d.entries.reduce((x, e) => (e.study_day < x ? e.study_day : x), today()),
     months: string[] = []
   for (let k = monthOf(today()); k >= monthOf(first); k = addMonths(k, -1)) months.push(k)
   const f: Filter = { ...noFilter(), subjects: new Set(s ? [s] : []) }
-  const all = d.entries.filter(e => matches(e, f, d.groupOf)),
+  const all = d.entries.filter(inScope(scope)).filter(e => matches(e, f, d.groupOf)),
     L = inRange(all, monthStart(m), monthEnd(m)),
     t = totals(L)
-  const bal = balance(L, d.weights).sort((a, b) => d.subj.get(a.subject_id)!.sort - d.subj.get(b.subject_id)!.sort)
+  const notes = lastNotes(all),
+    left = d.subjects.filter(x => !x.archived && notes.has(x.id))
+  const bal = balance(L, scope.weights).sort((a, b) => d.subj.get(a.subject_id)!.sort - d.subj.get(b.subject_id)!.sort)
   const late = bal.filter(b => b.late).sort((a, b) => b.goal - b.real - (a.goal - a.real)),
     mx = Math.max(0.3, ...bal.map(b => Math.max(b.goal, b.real)))
   const days = daysBetween(monthStart(m), monthEnd(m)),
@@ -119,13 +155,42 @@ function Summary() {
           [pct(t.acc), 'overall accuracy'],
         ]}
       />
+      <section className="box">
+        <h2>Where you left off</h2>
+        {left.length ? (
+          <ul className="notes">
+            {left.map(x => {
+              const e = notes.get(x.id)!
+              return (
+                <li key={x.id}>
+                  <span className="nm">
+                    <Dot s={x} />
+                    {x.name}
+                  </span>
+                  <span className="tx" title={e.note}>
+                    {e.note}
+                  </span>
+                  <span className="mut">{short(e.study_day)}</span>
+                </li>
+              )
+            })}
+          </ul>
+        ) : (
+          <p className="hint">
+            When you save a session, write where you stopped (e.g. “PDF summary, page 4”). The latest note of each
+            subject shows up here.
+          </p>
+        )}
+      </section>
       {s ? (
         <p className="mut mt">Target vs. real compares all subjects. Clear the subject filter to see the balance.</p>
       ) : (
         <section className="box">
-          <h2>Balance between subjects{d.project ? ': ' + d.project.name : ''}</h2>
+          <h2>{scope.project ? 'Balance between subjects: ' + scope.project.name : 'Hours by subject'}</h2>
           <p className="mut">
-            Bar: real time. White mark: target from the project weight. Subjects outside the project show –.
+            {scope.weights.size
+              ? 'Bar: real time. White mark: target from the project weight. Subjects outside the project show –.'
+              : 'Pick a project to compare each subject with its target.'}
           </p>
           <table>
             <thead>
@@ -266,7 +331,7 @@ function Summary() {
   )
 }
 
-function Trends() {
+function Trends({ scope }: { scope: Scope }) {
   const d = useData(),
     now = today(),
     [preset, setPreset] = useState('30'),
@@ -294,7 +359,7 @@ function Trends() {
               : firstDay,
     )
   }
-  const ok = d.entries.filter(e => matches(e, f, d.groupOf)),
+  const ok = d.entries.filter(inScope(scope)).filter(e => matches(e, f, d.groupOf)),
     L = inRange(ok, from, to),
     pr = prevRange(from, to),
     full = pr.from >= firstDay,

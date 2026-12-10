@@ -125,6 +125,16 @@ describe('dashboard math', () => {
     expect(S.streak([e('2026-12-07'), e('2026-12-09')], '2026-12-09')).toBe(1)
     expect(S.streak([e('2026-12-08', 0)], '2026-12-09')).toBe(0)
   })
+  it('last note per subject: newest non-empty note wins', () => {
+    const m = S.lastNotes([
+      entry({ subject_id: 'a', started_at: '2026-12-01T10:00:00.000Z', note: 'PDF page 4' }),
+      entry({ subject_id: 'a', started_at: '2026-12-03T10:00:00.000Z', note: '  ' }),
+      entry({ subject_id: 'a', started_at: '2026-12-02T10:00:00.000Z', note: 'PDF page 9' }),
+      entry({ subject_id: 'b', started_at: '2026-12-02T10:00:00.000Z', note: '' }),
+    ])
+    expect(m.get('a')?.note).toBe('PDF page 9')
+    expect(m.has('b')).toBe(false)
+  })
   it('subjects outside the project do not skew real share', () =>
     expect(
       S.balance([entry({ duration_ms: H }), entry({ subject_id: 'z', duration_ms: 9 * H })], new Map([['a', 2]])).find(
