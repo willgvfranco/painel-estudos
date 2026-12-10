@@ -59,6 +59,7 @@ function open() {
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } })
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' } })
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(ORIGIN + '/')) e.preventDefault() })
+  win.webContents.on('will-redirect', (e, url) => { if (!url.startsWith(ORIGIN + '/')) e.preventDefault() })
   // Closing the window only hides it: the app stays in the tray. "Quit" in the tray menu really exits.
   win.on('close', e => {
     if (quitting || !tray) return
@@ -73,17 +74,24 @@ else {
   app.on('second-instance', show)
   app.whenReady().then(() => {
     protocol.handle('app', req => {
-      const u = new URL(req.url), file = path.normalize(path.join(ROOT, u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname)))
-      if (u.host !== 'painel' || !file.startsWith(ROOT + path.sep)) return new Response('', { status: 404 })
+      const u = new URL(req.url)
+      let file = ''
+      try { file = path.normalize(path.join(ROOT, u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname))) } catch { /* malformed %-escape */ }
+      if (u.host !== 'painel' || !file.startsWith(ROOT + path.sep) || file.includes('\0')) return new Response('', { status: 404 })
       return net.fetch(pathToFileURL(file).toString())
     })
-    session.defaultSession.setPermissionRequestHandler((_w, p, cb) => cb(['notifications', 'persistent-storage', 'screen-wake-lock'].includes(p)))
+    // Only our own page gets these few permissions; everything else (camera, mic, geolocation, clipboard read...) is denied.
+    const ALLOWED = ['notifications', 'persistent-storage', 'screen-wake-lock']
+    const ours = url => typeof url === 'string' && (url === ORIGIN || url.startsWith(ORIGIN + '/'))
+    session.defaultSession.setPermissionRequestHandler((w, p, cb, d) => cb(ALLOWED.includes(p) && ours(d?.requestingUrl ?? w?.getURL())))
+    session.defaultSession.setPermissionCheckHandler((_w, p, origin) => ALLOWED.includes(p) && ours(origin))
     const mine = e => { if (!e.senderFrame || !e.senderFrame.url.startsWith(ORIGIN + '/')) throw Error('Invalid origin') }
     ipcMain.handle('backup:save', (e, json) => { mine(e); return queue = queue.catch(() => {}).then(() => saveBackup(json)) })
     ipcMain.handle('backup:open', async e => { mine(e); await fs.mkdir(backups(), { recursive: true }); await shell.openPath(backups()) })
     ipcMain.on('tray:state', (e, s) => {
       if (!e.senderFrame || !e.senderFrame.url.startsWith(ORIGIN + '/')) return
-      timer = { subject: String(s?.subject ?? '').slice(0, 60), running_since: typeof s?.running_since === 'string' ? s.running_since : null, accumulated_ms: Number(s?.accumulated_ms) || 0 }
+      const since = typeof s?.running_since === 'string' && s.running_since.length <= 40 && !isNaN(Date.parse(s.running_since)) ? s.running_since : null
+      timer = { subject: String(s?.subject ?? '').slice(0, 60), running_since: since, accumulated_ms: Math.min(Math.max(Number(s?.accumulated_ms) || 0, 0), 1e12) }
       trayMenu()
     })
     if (!process.env.PAINEL_TEST_DIR) makeTray() // in tests, closing the window quits the app

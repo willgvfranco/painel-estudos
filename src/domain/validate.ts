@@ -54,6 +54,7 @@ export function checkDump(raw: unknown): Dump {
   for (const t of TABLES) {
     const list = d.tables[t] ?? []
     if (!Array.isArray(list)) throw Error(`Invalid table ${t} in the backup.`)
+    if (list.some(r => !r || typeof r !== 'object' || Array.isArray(r))) throw Error(`Backup has an error: invalid item in ${t}.`)
     out[t] = list.map(r => clean(t, r as AnyRow))
     for (const r of out[t]) { const p = problem(t, r); if (p) throw Error('Backup has an error: ' + p) }
     ids[t] = new Set(out[t].map(r => r.id))
@@ -61,5 +62,5 @@ export function checkDump(raw: unknown): Dump {
   }
   for (const t of TABLES) for (const [k, ref] of REFS[t] ?? []) for (const r of out[t])
     if (r[k] !== null && !ids[ref].has(r[k] as string)) throw Error(`Incomplete backup: ${t} points to a missing item in ${ref}.`)
-  return { app: 'painel-estudos', version: 1, exported_at: String(d.exported_at ?? ''), tables: out }
+  return { app: 'painel-estudos', version: 1, exported_at: typeof d.exported_at === 'string' ? d.exported_at.slice(0, 40) : '', tables: out }
 }

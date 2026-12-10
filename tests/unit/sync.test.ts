@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { PGlite } from '@electric-sql/pglite'
 import { as, Clock, device, DT, EC, EXAM, PgRemote, postgres, T_TAG, U1, U2 } from './helpers'
-import { Sync } from '../../src/sync/engine'
+import { normalize, Sync } from '../../src/sync/engine'
 import { newId } from '../../src/db/repo'
 import { TABLES } from '../../src/domain/types'
 import { dump } from '../../src/db/backup'
@@ -53,5 +53,18 @@ describe('database security', () => {
   it('anonymous users can read or call nothing', async () => { await expect(as(pg, null, 'select * from subjects')).rejects.toThrow('permission'); await expect(as(pg, null, "select sync_push('[]')")).rejects.toThrow('permission'); await expect(as(pg, null, 'select sync_pull(0,10)')).rejects.toThrow('permission') })
   it('cannot impersonate another user or target another table', async () => { const row = { id: newId(), user_id: U1, name: 'X', color: '#112233', archived: false, sort: 0, updated_at: new Date().toISOString(), deleted_at: null, device_id: 'x' }; await as(pg, U2, 'select sync_push($1::jsonb)', [JSON.stringify([{ table: 'subjects', row }])]); expect(await as(pg, U1, 'select * from subjects')).toHaveLength(0); for (const table of ['sync_counters', 'users; drop table subjects', null]) { const r = await as<{ r: { status: string }[] }>(pg, U2, 'select sync_push($1::jsonb) r', [JSON.stringify([{ table, row }])]); expect(r[0]!.r[0]!.status).toBe('error') } })
   it('the database refuses correct > questions and empty sessions', async () => { const a = await client(); await a.sync.run(); const base = { id: newId(), subject_id: DT, started_at: '2026-11-10T15:00:00Z', study_day: '2026-11-10', duration_ms: 0, questions: 2, correct: 3, note: '', updated_at: '2026-11-10T15:00:00Z', deleted_at: null, device_id: 'x' }; for (const row of [base, { ...base, questions: 0, correct: 0 }, { ...base, correct: -1 }]) { const r = await as<{ r: { status: string }[] }>(pg, U1, 'select sync_push($1::jsonb) r', [JSON.stringify([{ table: 'study_sessions', row }])]); expect(r[0]!.r[0]!.status).toBe('error') } })
+  it('the database enforces the same limits as the app', async () => {
+    const a = await client(); await a.sync.run(); const meta = { updated_at: '2026-11-10T15:00:00Z', deleted_at: null, device_id: 'x' }
+    const bad: [string, Record<string, unknown>][] = [['exams', { id: newId(), name: 'E', board: 'b'.repeat(61), exam_date: null }], ['exam_subjects', { id: newId(), exam_id: EXAM, subject_id: DT, weight: 1001 }],
+      ['subjects', { id: newId(), name: 'S', color: '#112233', archived: false, sort: -1 }], ['settings', { id: newId(), active_exam_id: null, daily_goal_min: 5000, pomodoro_min: 25, retention: 0.9 }],
+      ['mock_exams', { id: newId(), exam_id: null, date: '2026-11-10', name: 'M', board: '', duration_min: 20000 }]]
+    for (const [table, row] of bad) { const r = await as<{ r: { status: string }[] }>(pg, U1, 'select sync_push($1::jsonb) r', [JSON.stringify([{ table, row: { ...row, ...meta } }])]); expect(r[0]!.r[0]!.status, table).toBe('error') }
+  })
+  it('malformed server data is refused before it reaches the device', async () => {
+    const row = { id: newId(), name: 'X', color: '#112233', archived: false, sort: 0, updated_at: '2026-11-10T15:00:00Z', deleted_at: null, device_id: 'x' }
+    for (const t of ['__proto__', 'toString', 'outbox', 'users']) expect(() => normalize(t as never, row), t).toThrow('invalid data')
+    expect(() => normalize('subjects', null as never)).toThrow('invalid data'); expect(() => normalize('subjects', { ...row, updated_at: 'nope' })).toThrow('invalid data')
+    const a = await client(); a.remote.pull = async () => [{ table: 'subjects', row, rev: NaN }] as never; await expect(a.sync.run()).rejects.toThrow('invalid data'); expect(await a.db.get('cursor')).toBeUndefined()
+  })
   it('future updated_at is clamped to 5 minutes', async () => { const row = { id: newId(), name: 'X', color: '#112233', archived: false, sort: 0, updated_at: '2090-01-01T00:00:00Z', deleted_at: null, device_id: 'x' }; await as(pg, U1, 'select sync_push($1::jsonb)', [JSON.stringify([{ table: 'subjects', row }])]); const [r] = await as<{ updated_at: Date }>(pg, U1, 'select updated_at from subjects'); expect(r!.updated_at.getTime()).toBeLessThan(Date.now() + 6 * 60000) })
 })

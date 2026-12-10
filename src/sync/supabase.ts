@@ -9,9 +9,10 @@ export function checkConfig(c: Config): Config {
   try { u = new URL(url) } catch { throw Error('Invalid URL.') }
   if (u.protocol !== 'https:' && u.hostname !== 'localhost' && u.hostname !== '127.0.0.1') throw Error('The URL must start with https.')
   if (key.length < 20) throw Error('Invalid key.')
-  let role = ''
+  let role: unknown = 'anon'
   try { role = JSON.parse(atob(key.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/'))).role } catch { /* new-style key, not a JWT */ }
-  if (key.startsWith('sb_secret_') || role === 'service_role') throw Error('That is a secret key. Use the public key (anon or publishable).')
+  // A legacy JWT key must be the anon one: any other role (service_role, supabase_admin...) bypasses RLS.
+  if (key.startsWith('sb_secret_') || (role !== undefined && role !== 'anon')) throw Error('That is a secret key. Use the public key (anon or publishable).')
   return { url: u.origin, key }
 }
 export function loadConfig(): Config | null {

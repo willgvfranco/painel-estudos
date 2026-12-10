@@ -10,3 +10,8 @@ coverage
 *.log
 .claude/
 supabase/.temp/
+# keys and code signing certificates
+*.pem
+*.key
+*.p12
+*.pfx

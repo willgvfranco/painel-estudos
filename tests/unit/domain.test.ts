@@ -68,6 +68,7 @@ describe('security', () => {
   it('refuses the Supabase secret key', () => {
     const jwt = (role: string) => 'eyJhbGciOiJIUzI1NiJ9.' + btoa(JSON.stringify({ role })).replace(/=/g, '') + '.signature', url = 'https://x.supabase.co'
     expect(() => checkConfig({ url, key: jwt('service_role') })).toThrow('secret key'); expect(() => checkConfig({ url, key: 'sb_secret_' + 'a'.repeat(30) })).toThrow('secret key'); expect(checkConfig({ url: url + '/', key: jwt('anon') }).url).toBe(url); expect(() => checkConfig({ url: 'http://x.com', key: jwt('anon') })).toThrow('https')
+    for (const role of ['supabase_admin', 'authenticated', 'postgres']) expect(() => checkConfig({ url, key: jwt(role) }), role).toThrow('secret key')
   })
   it('validates every field', () => { const ok = { id: '6f1c2a52-7d3e-4b54-9c1b-2f8f7a3d9e10', updated_at: '2026-01-01T00:00:00.000Z', deleted_at: null, device_id: 'd', name: 'A', color: '#112233', archived: false, sort: 0 }; expect(problem('subjects', ok)).toBeNull(); for (const bad of [{ name: ' ' }, { color: 'red;' }, { id: '1' }, { sort: 1.5 }, { updated_at: 'yesterday' }]) expect(problem('subjects', { ...ok, ...bad })).not.toBeNull() })
 })
