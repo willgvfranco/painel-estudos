@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useData, type Subject } from './data'
 // ---- short notice (toast)
 type Msg = { text: string; action?: { label: string; run: () => void } }
@@ -7,13 +7,14 @@ export function toast(text: string, action?: Msg['action']) { show({ text, actio
 export function Toaster() {
   const [m, set] = useState<Msg | null>(null)
   useEffect(() => { show = set }, [])
-  return m ? <div id="toast" role="status">{m.text}{m.action && <button onClick={() => { m.action!.run(); set(null) }}>{m.action.label}</button>}</div> : null
+  // The live region stays mounted so screen readers announce each new message.
+  return <div className="toasts" role="status" aria-live="polite">{m && <div id="toast">{m.text}{m.action && <button onClick={() => { m.action!.run(); set(null) }}>{m.action.label}</button>}</div>}</div>
 }
 /** Runs an action and shows the error instead of swallowing it. */
 export async function attempt(fn: () => Promise<unknown>, ok?: string) {
   try { await fn(); if (ok) toast(ok); return true } catch (e) { toast(e instanceof Error ? e.message : String(e)); return false }
 }
-export const Dot = ({ s }: { s?: Subject }) => <span className="dot" style={{ background: s?.color ?? '#777' }} />
+export const Dot = ({ s }: { s?: Subject }) => <span className="dot" aria-hidden="true" style={{ background: s?.color ?? 'var(--neutral)' }} />
 export const SubjectName = ({ id }: { id: string }) => { const s = useData().subj.get(id); return <><Dot s={s} />{s?.name ?? 'No subject'}{s?.archived ? ' (archived)' : ''}</> }
 export function Seg<T extends string | number>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label?: string }) {
   return <div className="seg" role="group" aria-label={label}>{options.map(([v, t]) => <button type="button" key={v} aria-pressed={v === value} onClick={() => onChange(v)}>{t}</button>)}</div>
@@ -24,9 +25,9 @@ export function SubjectChips({ value, onChange }: { value: Set<string>; onChange
   return <div className="row gap6">{subjects.filter(s => !s.archived || value.has(s.id)).map(s => <button type="button" className="chip" key={s.id} aria-pressed={value.has(s.id)} onClick={() => onChange(toggle(value, s.id))}><Dot s={s} />{s.name}</button>)}</div>
 }
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null)
+  const ref = useRef<HTMLDialogElement>(null), id = useId()
   useEffect(() => { const d = ref.current!; d.showModal(); return () => d.close() }, [])
-  return <dialog ref={ref} aria-label={title} onCancel={e => { e.preventDefault(); onClose() }}><h2>{title}</h2>{children}</dialog>
+  return <dialog ref={ref} aria-labelledby={id} onCancel={e => { e.preventDefault(); onClose() }}><h2 id={id}>{title}</h2>{children}</dialog>
 }
 export function NameModal({ title, initial = '', save, onRemove, onClose }: { title: string; initial?: string; save: (n: string) => Promise<unknown>; onRemove?: () => Promise<unknown>; onClose: () => void }) {
   const [n, set] = useState(initial), [err, setErr] = useState('')
@@ -52,7 +53,7 @@ export function LineChart({ points, max, min = 0, format, color, label }: { poin
   const x = (i: number) => points.length < 2 ? W / 2 : 46 + i * (W - 76) / (points.length - 1), y = (v: number) => H - 30 - (Math.min(max, Math.max(min, v)) - min) / (max - min || 1) * (H - 52)
   const ok = points.map((p, i) => ({ ...p, i })).filter(p => p.value !== null) as { label: string; value: number; i: number }[], step = Math.ceil(points.length / Math.max(2, Math.floor(W / 80)))
   return <div ref={ref} className="fig" style={{ height: H }}><svg role="img" aria-label={label + ': ' + (ok.map(p => p.label + ' ' + format(p.value)).join(', ') || 'no data')}>
-    {ok.length ? <>{[min, (min + max) / 2, max].map(t => <g key={t}><line x1={46} x2={W - 10} y1={y(t)} y2={y(t)} stroke="#363636" /><text x={0} y={y(t) + 4}>{format(t)}</text></g>)}
+    {ok.length ? <>{[min, (min + max) / 2, max].map(t => <g key={t}><line x1={46} x2={W - 10} y1={y(t)} y2={y(t)} stroke="var(--grid)" /><text x={0} y={y(t) + 4}>{format(t)}</text></g>)}
       <path d={'M' + ok.map(p => x(p.i) + ' ' + y(p.value)).join('L')} fill="none" stroke={color} strokeWidth={2} />
       {ok.map(p => <g key={p.i}><circle cx={x(p.i)} cy={y(p.value)} r={4} fill={color} stroke="var(--s)" strokeWidth={2} /><circle cx={x(p.i)} cy={y(p.value)} r={14} fill="transparent"><title>{p.label}: {format(p.value)}</title></circle></g>)}
       {points.map((p, i) => i % step ? null : <text key={i} x={x(i)} y={H - 8} textAnchor="middle">{p.label}</text>)}</> : <text x={10} y={40}>No data for this filter</text>}</svg></div>
