@@ -33,7 +33,7 @@ const Ctx = createContext<Data | null>(null)
 export function DataProvider({ children }: { children: ReactNode }) {
   const all = useLiveQuery(async () => Object.fromEntries(await Promise.all(TABLES.map(async t => [t, await db.rows(t).toArray()]))) as unknown as All, [])
   const data = useMemo(() => all && all.settings.length ? build(all) : null, [all])
-  return data ? <Ctx.Provider value={data}>{children}</Ctx.Provider> : <main>Loading…</main>
+  return data ? <Ctx.Provider value={data}>{children}</Ctx.Provider> : <main className="loading" role="status" aria-busy="true"><span className="spinner" aria-hidden="true" />Loading your data…</main>
 }
 export const useData = () => useContext(Ctx)!
 export type { Subject, Tag }

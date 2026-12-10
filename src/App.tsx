@@ -27,7 +27,8 @@ export function App({ update }: { update: (() => void) | null }) {
   const [tab, setTab] = useState(known), sync = useSync(), cur = PARENT[tab] ?? tab
   useEffect(() => { const f = () => { setTab(known()); scrollTo(0, 0) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   return <DataProvider><TimerWatcher />
+    <button type="button" className="skip" onClick={() => document.getElementById('main')?.focus()}>Skip to content</button>
     <nav aria-label="Tabs"><b className="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M10 8.5l5 3.5-5 3.5z" /></svg>{APP.name}</b>{TABS.map(([id, t, p]) => <button key={id} aria-current={cur === id ? 'page' : undefined} onClick={() => go(id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={p} /></svg>{t}</button>)}<small>{sync.text}</small></nav>
-    <main>{update && <div className="warn">A new version is ready. <button onClick={update}>Update</button></div>}
+    <main id="main" tabIndex={-1}>{update && <div className="warn row sp" role="status"><span>A new version is ready.</span><button onClick={update}>Update</button></div>}
       <Screen tab={tab} cur={cur} /></main><Toaster /></DataProvider>
 }

@@ -95,9 +95,9 @@ function Timer({ go }: { go: (h: string) => void }) {
       <Seg label="Pomodoro" value={settings.pomodoro_min} options={[[0, 'Free'], [25, '25 min'], [50, '50 min']]} onChange={v => void attempt(() => repo.setSettings({ pomodoro_min: v }))} />
     </section><section className="today"><h2>Today, {longDay(day)}</h2>
       <Tiles items={[[hm(t.ms), 'net hours saved'], [settings.daily_goal_min ? pct(goalPct) : '–', 'of the ' + hm(settings.daily_goal_min * 60000) + ' daily goal'], [String(t.q), 'questions today'], [pct(t.acc), 'accuracy today']]} />
-      <div className="mt"><Bar value={goalPct} color={goalPct >= 1 ? 'var(--ok)' : 'var(--ink)'} /></div>
+      <div className="mt" role="img" aria-label={settings.daily_goal_min ? `Daily goal: ${pct(goalPct)} done` : 'No daily goal set'}><Bar value={goalPct}color={goalPct >= 1 ? 'var(--ok)' : 'var(--ink)'} /></div>
       {late && <div className="box"><h2>Suggested next</h2><p><Dot s={d.subj.get(late.subject_id)} />{d.subj.get(late.subject_id)!.name} is behind its target this month.</p><button onClick={() => pick(late.subject_id)}>Switch subject</button></div>}
-      <div className="box"><h2>Today's sessions</h2>{td.length ? <table><tbody>{td.map(x => <tr key={x.id}><td><SubjectName id={x.subject_id} /></td><td className="n">{x.duration_ms ? hm(x.duration_ms) : ''}</td><td className="n">{x.questions ? x.correct + '/' + x.questions : ''}</td></tr>)}</tbody></table> : <p className="mut">No sessions yet.</p>}<p /><button onClick={() => go('questions')}>Add questions</button></div>
+      <div className="box"><h2>Today's sessions</h2>{td.length ? <table><tbody>{td.map(x => <tr key={x.id}><td><SubjectName id={x.subject_id} /></td><td className="n">{x.duration_ms ? hm(x.duration_ms) : ''}</td><td className="n">{x.questions ? x.correct + '/' + x.questions : ''}</td></tr>)}</tbody></table> : <p className="mut">Nothing saved today yet. Start the timer, then tap Save session.</p>}<p /><button onClick={() => go('questions')}>Add questions</button></div>
     </section></div>
     <Progress go={go} />
     {save !== null && <SessionEditor timerMs={save} onClose={() => setSave(null)} />}
