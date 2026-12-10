@@ -22,7 +22,7 @@
   },
   "build": {
     "appId": "br.painelestudos.app",
-    "productName": "Study Panel",
+    "productName": "Study Tracker",
     "files": [
       "dist/**",
       "electron/**",
@@ -43,10 +43,10 @@
       "oneClick": true,
       "perMachine": false,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "StudyPanel-Setup-${version}.exe"
+      "artifactName": "StudyTracker-Setup-${version}.exe"
     },
     "portable": {
-      "artifactName": "StudyPanel-Portable-${version}.exe"
+      "artifactName": "StudyTracker-Portable-${version}.exe"
     }
   },
   "dependencies": {

@@ -1,6 +1,6 @@
 # Agent guide
 
-Study Panel: a local-first study hours tracker. React 19 + TypeScript + Vite, Dexie (IndexedDB), optional Supabase sync, Electron for Windows. UI text is English. Read `docs/ARCHITECTURE.md` first.
+Study Tracker: a local-first study hours tracker. React 19 + TypeScript + Vite, Dexie (IndexedDB), optional Supabase sync, Electron for Windows. UI text is English. Read `docs/ARCHITECTURE.md` first.
 
 ## Commands
 

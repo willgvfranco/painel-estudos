@@ -1,4 +1,4 @@
-# Study Panel
+# Study Tracker
 
 **Track the net hours you study, by subject, and see if your pace holds.**
 

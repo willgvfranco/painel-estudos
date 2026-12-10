@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 test('the .exe opens, saves, closes, reopens with everything and backs up', async ({}, info) => {
   const dir = info.outputPath('dados'), bk = join(dir, 'backups')
-  const open = async () => { const app = await _electron.launch({ executablePath: 'release/win-unpacked/Study Panel.exe', env: { ...process.env, PAINEL_TEST_DIR: dir } as Record<string, string> }); const p = await app.firstWindow(); p.on('pageerror', e => { throw e }); const w = p.getByRole('button', { name: 'load sample subjects' }); await expect(p.locator('#play').or(w)).toBeVisible(); if (await w.isVisible()) await w.click(); await expect(p.locator('#play')).toBeVisible(); return { app, p } }
+  const open = async () => { const app = await _electron.launch({ executablePath: 'release/win-unpacked/Study Tracker.exe', env: { ...process.env, PAINEL_TEST_DIR: dir } as Record<string, string> }); const p = await app.firstWindow(); p.on('pageerror', e => { throw e }); const w = p.getByRole('button', { name: 'load sample subjects' }); await expect(p.locator('#play').or(w)).toBeVisible(); if (await w.isVisible()) await w.click(); await expect(p.locator('#play')).toBeVisible(); return { app, p } }
   let { app, p } = await open()
   expect(p.url()).toContain('app://painel/')
   expect(await p.evaluate(() => [typeof (window as never as { require: unknown }).require, typeof (window as never as { process: unknown }).process])).toEqual(['undefined', 'undefined'])

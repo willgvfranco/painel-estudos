@@ -1,7 +1,7 @@
 // Desktop app: serves the same dist folder as the PWA (no server), adds a tray timer and daily backups in Documents.
 const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, net, protocol, session, shell } = require('electron')
 const fs = require('node:fs/promises'), path = require('node:path'), { pathToFileURL } = require('node:url')
-const NAME = 'Study Panel'
+const NAME = 'Study Tracker'
 // ORIGIN and the userData folder must never change: they hold the IndexedDB of existing installs.
 const ROOT = path.join(__dirname, '..', 'dist'), ORIGIN = 'app://painel'
 app.setPath('userData', process.env.PAINEL_TEST_DIR || path.join(app.getPath('appData'), 'painel-estudos'))
