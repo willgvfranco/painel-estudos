@@ -23,9 +23,9 @@ test('start is one tap; reload keeps the time', async ({ page }) => {
   await page.reload(); await expect(page.locator('.today')).toContainText('1h30')
 })
 test('closing the whole browser keeps data and the running clock', async ({}, info) => {
-  const dir = info.outputPath('profile'); let c = await chromium.launchPersistentContext(dir, { channel: 'msedge' }), p = await c.newPage()
+  const channel = info.project.use.channel, dir = info.outputPath('profile'); let c = await chromium.launchPersistentContext(dir, { channel }), p = await c.newPage()
   await p.goto('http://localhost:4173'); await sample(p); await p.locator('#play').click(); await expect(p.locator('#play')).toHaveText('Pause'); await questions(p, 'Economics', 10, 7); await c.close()
-  await new Promise(r => setTimeout(r, 2500)); c = await chromium.launchPersistentContext(dir, { channel: 'msedge' }); p = await c.newPage(); await p.goto('http://localhost:4173')
+  await new Promise(r => setTimeout(r, 2500)); c = await chromium.launchPersistentContext(dir, { channel }); p = await c.newPage(); await p.goto('http://localhost:4173')
   await expect(p.locator('#play')).toHaveText('Pause'); expect(await secs(p)).toBeGreaterThanOrEqual(2); await expect(p.locator('.today')).toContainText('7/10'); await c.close()
 })
 test('works offline, even when opened from scratch', async ({ page, context }) => {
@@ -80,7 +80,12 @@ test('JSON backup: download and restore in another browser', async ({ page, brow
 })
 test('the database secret key is refused on screen', async ({ page }) => { await page.goto('/#settings'); await page.getByLabel('Project URL').fill('https://x.supabase.co'); await page.getByLabel('Public key').fill('sb_secret_' + 'x'.repeat(30)); await btn(page, 'Connect').click(); await expect(page.getByText(/secret key/)).toBeVisible(); expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('sb_secret') })
 test('HTML in text shows as text', async ({ page }) => { await go(page, 'Subjects'); await page.getByLabel('New subject name').fill('<img src=x onerror=alert(1)>'); await btn(page, 'Add').click(); await expect(page.locator('main img')).toHaveCount(0) })
-for (const [w, h] of [[360, 740], [768, 1024], [1280, 800]] as const) test(`screens at ${w}px never scroll sideways`, async ({ page }) => {
+for (const [w, h] of [[360, 740], [375, 812], [768, 1024], [1280, 800], [1440, 900]] as const) test(`screens at ${w}px never scroll sideways`, async ({ page }) => {
+  // Every screen also loads without console errors or failed requests.
+  const errors: string[] = []
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) }); page.on('requestfailed', r => errors.push(r.url() + ' ' + r.failure()?.errorText))
+  page.on('response', r => { if (r.status() >= 400) errors.push(r.url() + ' ' + r.status()) })
   await page.setViewportSize({ width: w, height: h }); await questions(page, 'Law', 25, 18)
   for (const t of ['study', 'questions', 'dashboard', 'projects', 'mocks', 'subjects', 'history', 'settings']) { await page.goto('/#' + t); await page.waitForTimeout(250); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), t).toBeLessThanOrEqual(0); await page.screenshot({ path: `test-results/screens/${t}-${w}.png`, fullPage: true }) }
+  expect(errors).toEqual([])
 })
