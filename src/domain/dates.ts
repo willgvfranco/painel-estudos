@@ -19,8 +19,13 @@ export const addMonths = (m: string, n: number) => {
   return new Date(Date.UTC(y!, mo! - 1 + n, 1)).toISOString().slice(0, 7)
 }
 export const monthEnd = (m: string) => addDays(monthStart(addMonths(m, 1)), -1)
-export const daysBetween = (a: string, b: string) => Array.from({ length: Math.max(0, diffDays(a, b) + 1) }, (_, i) => addDays(a, i))
-export const isDay = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(utc(s).getTime()) && utc(s).toISOString().slice(0, 10) === s
+export const daysBetween = (a: string, b: string) =>
+  Array.from({ length: Math.max(0, diffDays(a, b) + 1) }, (_, i) => addDays(a, i))
+export const isDay = (s: unknown): s is string =>
+  typeof s === 'string' &&
+  /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+  !isNaN(utc(s).getTime()) &&
+  utc(s).toISOString().slice(0, 10) === s
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 export const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 /** Short label for charts and tables: "Dec 9". */
