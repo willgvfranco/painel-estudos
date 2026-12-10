@@ -5,7 +5,7 @@ Without sync, data stays on one device. The browser and the Windows app have sep
 ## One-time setup (about 15 minutes)
 
 1. Create a free project at supabase.com.
-2. In **SQL Editor**, run `supabase/migrations/001_inicial.sql` once.
+2. In **SQL Editor**, run each file in `supabase/migrations/` once, in order (`001_inicial.sql`, then `002_server_checks.sql`).
 3. In **Authentication > Users**, create your user (email + password).
 4. In **Authentication > Sign In / Providers**, turn off new sign-ups.
 5. In **Authentication > Attack Protection**, turn on leaked password protection.

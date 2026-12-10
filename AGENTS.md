@@ -8,14 +8,18 @@ Study Tracker: a local-first study hours tracker. React 19 + TypeScript + Vite, 
 npm ci
 npm run dev          # http://localhost:5173
 npm run typecheck    # tsc --noEmit
-npm test             # Vitest unit tests (~25s, includes PGlite Postgres)
+npm run lint         # oxlint (typescript-eslint does not support TS 7 yet)
+npm run format       # Prettier; format:check to verify
+npm test             # Vitest unit tests (~40s, includes PGlite Postgres)
+npm run test:coverage # same, with a coverage gate on src/domain, src/db, src/sync/engine.ts
 npm run build        # required before e2e
-npm run test:e2e     # Playwright on Edge against `vite preview` (:4173)
+npm run test:e2e     # Playwright on Edge against `vite preview` (:4173); PW_CHANNEL=chromium for Playwright's Chromium
 npm run exe          # Windows installer + portable into release/
 npm run test:exe     # tests release/win-unpacked
 ```
 
 Before e2e, move `.env.local` aside: with Supabase env vars the build connects to a real project and the tests expect a local-only app.
+Locally, Playwright reuses any server already on :4173; stop other `vite preview` instances first. CI (`.github/workflows/ci.yml`, Windows + Edge) runs typecheck, coverage, build and e2e.
 
 ## Where things go
 
@@ -38,4 +42,4 @@ Before e2e, move `.env.local` aside: with Supabase env vars the build connects t
 - Every screen except Settings assumes at least one subject; `App.tsx` shows `Welcome` until one exists.
 - Dates are `YYYY-MM-DD` strings in the device's local time zone (`src/domain/dates.ts`).
 - Keep the UI dark and mobile-first; e2e checks no horizontal scroll at 360, 768 and 1280 px.
-- Run `npm run typecheck && npm test` before finishing; run e2e for UI changes.
+- Run `npm run lint && npm run format:check && npm run typecheck && npm test` before finishing; run e2e for UI changes.
