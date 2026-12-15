@@ -9,3 +9,4 @@ package-lock.json
 *.md
 *.yml
 .engage-tmp
+android

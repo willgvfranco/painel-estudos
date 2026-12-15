@@ -9,6 +9,7 @@ import { checkDump, type Dump } from '../domain/validate'
 import { hm } from '../domain/stats'
 import { today } from '../domain/dates'
 import { checkConfig, loadConfig, saveConfig } from '../sync/supabase'
+import { Capacitor } from '@capacitor/core'
 import { signIn, signInGoogle, signOut, syncNow, useSync } from '../sync/live'
 
 export function download(name: string, text: string, type: string) {
@@ -148,7 +149,7 @@ export function Settings() {
             </label>
             <div className="row">
               <button className="pri">Sign in</button>
-              {!window.desktop && (
+              {!window.desktop && !Capacitor.isNativePlatform() && (
                 <button type="button" onClick={() => attempt(signInGoogle)}>
                   Sign in with Google
                 </button>

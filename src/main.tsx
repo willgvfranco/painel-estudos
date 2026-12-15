@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useState } from 'react'
 import { liveQuery } from 'dexie'
+import { Capacitor } from '@capacitor/core'
 import { registerSW } from 'virtual:pwa-register'
 import { App } from './App'
 import { db, repo } from './core'
@@ -56,7 +57,7 @@ async function start() {
   if (window.desktop) {
     autoBackup()
     tray()
-  } else if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  } else if ('serviceWorker' in navigator && import.meta.env.PROD && !Capacitor.isNativePlatform()) {
     const up = registerSW({ onNeedRefresh: () => found(() => void up(true)) })
   }
 }

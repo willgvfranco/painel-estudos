@@ -107,12 +107,13 @@ docs/         architecture, sync setup, images
 | `npm run app`           | Run the desktop app (Electron)                                  |
 | `npm run exe`           | Build the Windows installer and portable `.exe` into `release/` |
 | `npm run test:exe`      | Test the packaged app in `release/win-unpacked`                 |
+| `npm run apk`           | Build the Android debug APK (needs JDK 21 and the Android SDK)  |
 | `npm run icons`         | Regenerate the app icons                                        |
 | `npm run shots`         | Regenerate the README screenshots                               |
 
 ## Roadmap
 
-- Android app (Play Store)
+- Android app on the Play Store (a debug APK already builds with `npm run apk`)
 - Tags and flashcards screens (the data layer already supports them)
 - Error variant for toasts and visible "saved" feedback for goals and weights
 - Code-splitting to shrink the main bundle

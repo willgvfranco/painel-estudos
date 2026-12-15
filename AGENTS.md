@@ -1,6 +1,6 @@
 # Agent guide
 
-Study Tracker: a local-first study hours tracker. React 19 + TypeScript + Vite, Dexie (IndexedDB), optional Supabase sync, Electron for Windows. UI text is English. Read `docs/ARCHITECTURE.md` first.
+Study Tracker: a local-first study hours tracker. React 19 + TypeScript + Vite, Dexie (IndexedDB), optional Supabase sync, Electron for Windows, Capacitor for Android. UI text is English. Read `docs/ARCHITECTURE.md` first.
 
 ## Commands
 
@@ -16,6 +16,7 @@ npm run build        # required before e2e
 npm run test:e2e     # Playwright on Edge against `vite preview` (:4173); PW_CHANNEL=chromium for Playwright's Chromium
 npm run exe          # Windows installer + portable into release/
 npm run test:exe     # tests release/win-unpacked
+npm run apk          # Android debug APK into android/app/build/outputs/apk/debug/ (JDK 21 + Android SDK)
 ```
 
 Before e2e, move `.env.local` aside: with Supabase env vars the build connects to a real project and the tests expect a local-only app.
@@ -35,6 +36,8 @@ Locally, Playwright reuses any server already on :4173; stop other `vite preview
 | Styles | `src/styles.css` (tokens at the top) |
 
 ## Rules
+
+- Android (`android/`, `capacitor.config.ts`): in the app `Capacitor.isNativePlatform()` is true; no service worker and no Google sign-in (the OAuth redirect does not come back to the app). The SDK path goes in `android/local.properties` (git-ignored). Install on a USB phone: `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`.
 
 - Never edit `supabase/migrations/001_inicial.sql`; it already ran in production. Add a new migration.
 - Keep these names for compatibility: IndexedDB `painel-estudos`, Electron origin `app://painel`, userData folder `painel-estudos`, backup `app: 'painel-estudos'`, localStorage `painel.*`, table `exams` (= Projects in the UI).
